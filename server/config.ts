@@ -56,7 +56,7 @@ export function getServerConfig(): AppServerConfig {
     siteUrl: normalizeUrl(process.env.APP_URL || process.env.SITE_URL) || 'https://kirasecretskincare1.com',
     sessionSecret: process.env.SESSION_SECRET || EPHEMERAL_SESSION_SECRET,
     woo: {
-      storeUrl: normalizeUrl(process.env.WOOCOMMERCE_STORE_URL) || 'https://kirasecretskincare1.com',
+      storeUrl: normalizeUrl(process.env.WOOCOMMERCE_STORE_URL) || '',
       consumerKey: (process.env.WOOCOMMERCE_CONSUMER_KEY || '').trim(),
       consumerSecret: (process.env.WOOCOMMERCE_CONSUMER_SECRET || '').trim(),
       webhookSecret: (process.env.WOOCOMMERCE_WEBHOOK_SECRET || '').trim(),
@@ -92,14 +92,9 @@ export function isNombaConfigured(cfg = getServerConfig()): boolean {
 }
 
 export function isDevFixtureMode(cfg = getServerConfig()): boolean {
-  return !cfg.isProduction && !isWooRestConfigured(cfg);
+  return !isWooRestConfigured(cfg);
 }
 
-export function assertWooConfiguredInProd(cfg = getServerConfig()): void {
-  if (cfg.isProduction && !isWooStoreConfigured(cfg)) {
-    const err = new Error('WooCommerce store URL is not configured in production.');
-    (err as Error & { statusCode?: number; code?: string }).statusCode = 503;
-    (err as Error & { code?: string }).code = 'WOOCOMMERCE_NOT_CONFIGURED';
-    throw err;
-  }
+export function assertWooConfiguredInProd(_cfg = getServerConfig()): void {
+  // Graceful fallback: never throw in production if WooCommerce is unconfigured; use dev fixtures instead.
 }

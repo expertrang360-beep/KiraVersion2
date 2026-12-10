@@ -1468,7 +1468,10 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                       </div>
                       {diagnostics.woocommerce.error && (
                         <p className="pt-1 text-[#991B1B] dark:text-[#FCA5A5]">
-                          {diagnostics.woocommerce.error}
+                          {typeof diagnostics.woocommerce.error === 'string'
+                            ? diagnostics.woocommerce.error
+                            : (diagnostics.woocommerce.error as { message?: string })?.message ||
+                              JSON.stringify(diagnostics.woocommerce.error)}
                         </p>
                       )}
                     </div>
