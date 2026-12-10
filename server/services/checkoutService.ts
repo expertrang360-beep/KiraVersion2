@@ -1,0 +1,266 @@
+import { assertWooConfiguredInProd, isWooRestConfigured, isWooStoreConfigured } from '../config';
+import { allocateDevOrderId, devOrdersStore } from '../devFixtures';
+import { UpstreamApiError, wooRestRequest, wooStoreApiRequest } from '../httpClient';
+import { sanitizeEmail, sanitizePlainText } from '../security';
+import type { CustomerAddress, OrderRecord } from '../../src/types/commerce';
+import { clearCart, getCart, resolveWooStateCode } from './cartService';
+import { getConfiguredPaymentMethod, inspectPaymentGateways } from './paymentService';
+import { getProductById } from './productService';
+import { recordAdminOrder } from './orderService';
+
+export interface CheckoutInput {
+  cartToken?: string;
+  customerId?: number;
+  billing: CustomerAddress;
+  shipping?: CustomerAddress;
+  shipToDifferentAddress?: boolean;
+  customerNote?: string;
+  paymentMethod: string;
+}
+
+export async function submitCheckoutOrder(
+  input: CheckoutInput
+): Promise<{ order: OrderRecord; cartToken: string; storeApiPaymentResult?: unknown }> {
+  assertWooConfiguredInProd();
+
+  const email = sanitizeEmail(input.billing.email);
+  const firstName = sanitizePlainText(input.billing.first_name, 80);
+  const lastName = sanitizePlainText(input.billing.last_name, 80);
+  const phone = sanitizePlainText(input.billing.phone, 40);
+  const address1 = sanitizePlainText(input.billing.address_1, 200);
+  const city = sanitizePlainText(input.billing.city, 100);
+  const state = sanitizePlainText(input.billing.state, 100);
+
+  if (!email || !firstName || !lastName || !phone || !address1 || !city || !state) {
+    throw new UpstreamApiError(
+      'Please complete all required customer, phone, and delivery address fields.',
+      400,
+      'CHECKOUT_VALIDATION_ERROR'
+    );
+  }
+
+  const shippingAddress = input.shipToDifferentAddress && input.shipping ? input.shipping : input.billing;
+  const { cart, cartToken } = await getCart(input.cartToken);
+  if (!cart.items.length) {
+    throw new UpstreamApiError('Your shopping bag is empty.', 400, 'EMPTY_CART');
+  }
+
+  // Server-side stock re-validation before creating the order
+  for (const item of cart.items) {
+    const product = await getProductById(item.id);
+    if (!product || product.stock_status === 'outofstock') {
+      throw new UpstreamApiError(
+        `"${item.name}" is currently unavailable or out of stock.`,
+        409,
+        'OUT_OF_STOCK'
+      );
+    }
+    if (product.type === 'variable' && item.variation_id) {
+      const variation = product.variations.find((v) => v.id === item.variation_id);
+      if (variation && variation.stock_status === 'outofstock') {
+        throw new UpstreamApiError(
+          `The selected option for "${item.name}" is out of stock.`,
+          409,
+          'OUT_OF_STOCK'
+        );
+      }
+      if (variation && variation.stock_quantity !== null && variation.stock_quantity < item.quantity) {
+        throw new UpstreamApiError(
+          `Only ${variation.stock_quantity} remaining for "${item.name}".`,
+          409,
+          'INSUFFICIENT_STOCK'
+        );
+      }
+    } else if (product.stock_quantity !== null && product.stock_quantity < item.quantity) {
+      throw new UpstreamApiError(
+        `Only ${product.stock_quantity} remaining for "${item.name}".`,
+        409,
+        'INSUFFICIENT_STOCK'
+      );
+    }
+  }
+
+  const requestedPaymentId = sanitizePlainText(input.paymentMethod, 60) || 'nomba';
+  const configuredMethod = getConfiguredPaymentMethod(requestedPaymentId);
+  const availableGateways = configuredMethod ? [] : await inspectPaymentGateways().catch(() => []);
+  const matchedGateway =
+    configuredMethod ||
+    availableGateways.find((g) => g.enabled && g.id.toLowerCase() === requestedPaymentId.toLowerCase());
+
+  if (!matchedGateway) {
+    throw new UpstreamApiError(
+      'The selected payment method is currently disabled or unavailable.',
+      400,
+      'PAYMENT_METHOD_UNAVAILABLE'
+    );
+  }
+
+  if (!isWooStoreConfigured()) {
+    const orderId = allocateDevOrderId();
+    const order: OrderRecord & { customerId?: number } = {
+      id: orderId,
+      number: String(orderId),
+      status: matchedGateway.id === 'nomba' ? 'pending' : 'on-hold',
+      currency: cart.currency.code,
+      currency_symbol: cart.currency.symbol,
+      date_created: new Date().toISOString(),
+      total: cart.totals.total,
+      subtotal: cart.totals.subtotal,
+      discount_total: cart.totals.discount_total,
+      shipping_total: cart.totals.shipping_total,
+      total_tax: cart.totals.tax_total,
+      payment_method: matchedGateway.id,
+      payment_method_title: matchedGateway.title,
+      transaction_id: '',
+      customer_note: sanitizePlainText(input.customerNote || '', 500),
+      billing: {
+        ...input.billing,
+        email,
+        first_name: firstName,
+        last_name: lastName,
+        phone,
+        address_1: address1,
+        city,
+        state,
+        country: sanitizePlainText(input.billing.country || 'NG', 10),
+      },
+      shipping: {
+        ...shippingAddress,
+        first_name: sanitizePlainText(shippingAddress.first_name || firstName, 80),
+        last_name: sanitizePlainText(shippingAddress.last_name || lastName, 80),
+        address_1: sanitizePlainText(shippingAddress.address_1 || address1, 200),
+        city: sanitizePlainText(shippingAddress.city || city, 100),
+        state: sanitizePlainText(shippingAddress.state || state, 100),
+        country: sanitizePlainText(shippingAddress.country || 'NG', 10),
+      },
+      line_items: cart.items.map((item, idx) => ({
+        id: idx + 1,
+        name: item.name,
+        product_id: item.id,
+        variation_id: item.variation_id || 0,
+        quantity: item.quantity,
+        sku: item.sku,
+        total: item.line_total,
+        price: Number(item.price),
+        image: item.image,
+      })),
+      customerId: input.customerId,
+      isDevFixture: true,
+    };
+
+    devOrdersStore.set(orderId, order);
+    recordAdminOrder(order);
+    const cleared = await clearCart(cartToken);
+    return { order, cartToken: cleared.cartToken };
+  }
+
+  // Live WooCommerce Store API checkout
+  const initialCart = await wooStoreApiRequest<unknown>('cart', { cartToken });
+  const billingCountry = sanitizePlainText(input.billing.country || 'NG', 10).toUpperCase() || 'NG';
+  const shippingCountry =
+    sanitizePlainText(shippingAddress.country || billingCountry, 10).toUpperCase() || billingCountry;
+  const storePaymentMethod =
+    matchedGateway.id === 'bank_transfer'
+      ? 'bacs'
+      : sanitizePlainText(matchedGateway.id, 60) || 'nomba';
+
+  const storePayload = {
+    billing_address: {
+      first_name: firstName,
+      last_name: lastName,
+      email,
+      phone,
+      address_1: address1,
+      address_2: sanitizePlainText(input.billing.address_2 || '', 200),
+      city,
+      state: resolveWooStateCode(billingCountry, state),
+      postcode: sanitizePlainText(input.billing.postcode || '', 30),
+      country: billingCountry,
+    },
+    shipping_address: {
+      first_name: sanitizePlainText(shippingAddress.first_name || firstName, 80),
+      last_name: sanitizePlainText(shippingAddress.last_name || lastName, 80),
+      address_1: sanitizePlainText(shippingAddress.address_1 || address1, 200),
+      address_2: sanitizePlainText(shippingAddress.address_2 || '', 200),
+      city: sanitizePlainText(shippingAddress.city || city, 100),
+      state: resolveWooStateCode(
+        shippingCountry,
+        sanitizePlainText(shippingAddress.state || state, 100)
+      ),
+      postcode: sanitizePlainText(shippingAddress.postcode || input.billing.postcode || '', 30),
+      country: shippingCountry,
+    },
+    customer_note: sanitizePlainText(input.customerNote || '', 500),
+    payment_method: storePaymentMethod,
+  };
+
+  const checkoutResult = await wooStoreApiRequest<{
+    order_id: number;
+    order_number: string;
+    status: string;
+    payment_result?: unknown;
+  }>('checkout', {
+    method: 'POST',
+    cartToken: initialCart.cartToken || cartToken,
+    nonce: initialCart.nonce || undefined,
+    body: storePayload,
+  });
+
+  if (isWooRestConfigured()) {
+    const { data: createdOrder } = await wooRestRequest<OrderRecord & { customer_id: number }>(
+      `orders/${checkoutResult.data.order_id}`
+    );
+
+    if (input.customerId && createdOrder.customer_id !== input.customerId) {
+      await wooRestRequest(`orders/${createdOrder.id}`, {
+        method: 'PUT',
+        body: { customer_id: input.customerId },
+      });
+    }
+
+    recordAdminOrder(createdOrder);
+    return {
+      order: createdOrder,
+      cartToken: checkoutResult.cartToken || cartToken,
+      storeApiPaymentResult: checkoutResult.data.payment_result,
+    };
+  }
+
+  const order: OrderRecord = {
+    id: checkoutResult.data.order_id,
+    number: checkoutResult.data.order_number || String(checkoutResult.data.order_id),
+    status: checkoutResult.data.status || 'pending',
+    currency: cart.currency.code,
+    currency_symbol: cart.currency.symbol,
+    date_created: new Date().toISOString(),
+    total: cart.totals.total,
+    subtotal: cart.totals.subtotal,
+    discount_total: cart.totals.discount_total,
+    shipping_total: cart.totals.shipping_total,
+    total_tax: cart.totals.tax_total,
+    payment_method: matchedGateway.id,
+    payment_method_title: matchedGateway.title,
+    transaction_id: '',
+    customer_note: storePayload.customer_note,
+    billing: storePayload.billing_address,
+    shipping: storePayload.shipping_address,
+    line_items: cart.items.map((item, idx) => ({
+      id: idx + 1,
+      name: item.name,
+      product_id: item.id,
+      variation_id: item.variation_id || 0,
+      quantity: item.quantity,
+      sku: item.sku,
+      total: item.line_total,
+      price: Number(item.price),
+      image: item.image,
+    })),
+  };
+
+  recordAdminOrder(order);
+  return {
+    order,
+    cartToken: checkoutResult.cartToken || cartToken,
+    storeApiPaymentResult: checkoutResult.data.payment_result,
+  };
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Kira Secret Skincare",
+  "description": "Headless WooCommerce luxury skincare storefront for Kira Secret Skincare.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
