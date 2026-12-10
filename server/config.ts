@@ -56,7 +56,7 @@ export function getServerConfig(): AppServerConfig {
     siteUrl: normalizeUrl(process.env.APP_URL || process.env.SITE_URL) || 'https://kirasecretskincare1.com',
     sessionSecret: process.env.SESSION_SECRET || EPHEMERAL_SESSION_SECRET,
     woo: {
-      storeUrl: normalizeUrl(process.env.WOOCOMMERCE_STORE_URL) || '',
+      storeUrl: normalizeUrl(process.env.WOOCOMMERCE_STORE_URL) || 'https://kirasecretskincare1.com',
       consumerKey: (process.env.WOOCOMMERCE_CONSUMER_KEY || '').trim(),
       consumerSecret: (process.env.WOOCOMMERCE_CONSUMER_SECRET || '').trim(),
       webhookSecret: (process.env.WOOCOMMERCE_WEBHOOK_SECRET || '').trim(),
