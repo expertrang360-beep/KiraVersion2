@@ -278,6 +278,42 @@ function applyProductOverride(p: Product): Product {
 const inflightProductLists = new Map<string, Promise<ProductListResult>>();
 const inflightProductDetails = new Map<string, Promise<Product | null>>();
 
+function getDevProductList(
+  params: ProductQueryParams,
+  page: number,
+  perPage: number,
+  search: string,
+  categorySlug: string
+): ProductListResult {
+  let items = [...DEV_PRODUCTS];
+  const searchLower = search.toLowerCase();
+  if (categorySlug) {
+    items = items.filter((p) => p.categories.some((c) => c.slug === categorySlug));
+  }
+  if (searchLower) {
+    items = items.filter(
+      (p) =>
+        p.name.toLowerCase().includes(searchLower) ||
+        p.short_description.toLowerCase().includes(searchLower) ||
+        p.sku.toLowerCase().includes(searchLower)
+    );
+  }
+  if (params.featured) items = items.filter((p) => p.featured);
+  if (params.inStockOnly) items = items.filter((p) => p.stock_status === 'instock');
+
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+  const start = (page - 1) * perPage;
+  return {
+    products: items.slice(start, start + perPage).map(applyProductOverride),
+    total,
+    totalPages,
+    page,
+    perPage,
+    isDevFixture: true,
+  };
+}
+
 export async function listProducts(params: ProductQueryParams = {}): Promise<ProductListResult> {
   assertWooConfiguredInProd();
 
@@ -288,33 +324,7 @@ export async function listProducts(params: ProductQueryParams = {}): Promise<Pro
   const sort = params.sort || 'featured';
 
   if (!isWooStoreConfigured()) {
-    let items = [...DEV_PRODUCTS];
-    const searchLower = search.toLowerCase();
-    if (categorySlug) {
-      items = items.filter((p) => p.categories.some((c) => c.slug === categorySlug));
-    }
-    if (searchLower) {
-      items = items.filter(
-        (p) =>
-          p.name.toLowerCase().includes(searchLower) ||
-          p.short_description.toLowerCase().includes(searchLower) ||
-          p.sku.toLowerCase().includes(searchLower)
-      );
-    }
-    if (params.featured) items = items.filter((p) => p.featured);
-    if (params.inStockOnly) items = items.filter((p) => p.stock_status === 'instock');
-
-    const total = items.length;
-    const totalPages = Math.max(1, Math.ceil(total / perPage));
-    const start = (page - 1) * perPage;
-    return {
-      products: items.slice(start, start + perPage).map(applyProductOverride),
-      total,
-      totalPages,
-      page,
-      perPage,
-      isDevFixture: true,
-    };
+    return getDevProductList(params, page, perPage, search, categorySlug);
   }
 
   let categoryId: number | undefined;
@@ -410,37 +420,46 @@ export async function listProducts(params: ProductQueryParams = {}): Promise<Pro
       }
 
       if (!result) {
-        const { data, headers } = await wooStoreApiRequest<StoreApiRawProduct[]>('products', {
-          query: {
-            page,
-            per_page: perPage,
-            category: categoryId,
-            search: search || undefined,
-            featured: params.featured ? true : undefined,
-            orderby,
-            order,
-            min_price:
-              typeof params.minPrice === 'number' && !Number.isNaN(params.minPrice)
-                ? Math.round(params.minPrice * 100)
-                : undefined,
-            max_price:
-              typeof params.maxPrice === 'number' && !Number.isNaN(params.maxPrice)
-                ? Math.round(params.maxPrice * 100)
-                : undefined,
-            stock_status: params.inStockOnly ? 'instock' : undefined,
-          },
-        });
+        try {
+          const { data, headers } = await wooStoreApiRequest<StoreApiRawProduct[]>('products', {
+            query: {
+              page,
+              per_page: perPage,
+              category: categoryId,
+              search: search || undefined,
+              featured: params.featured ? true : undefined,
+              orderby,
+              order,
+              min_price:
+                typeof params.minPrice === 'number' && !Number.isNaN(params.minPrice)
+                  ? Math.round(params.minPrice * 100)
+                  : undefined,
+              max_price:
+                typeof params.maxPrice === 'number' && !Number.isNaN(params.maxPrice)
+                  ? Math.round(params.maxPrice * 100)
+                  : undefined,
+              stock_status: params.inStockOnly ? 'instock' : undefined,
+            },
+            timeoutMs: 12000,
+          });
 
-        const total = Number(headers.get('x-wp-total') || data.length);
-        const totalPages = Math.max(1, Number(headers.get('x-wp-totalpages') || 1));
-        result = {
-          products: data.map(mapStoreApiProduct),
-          total,
-          totalPages,
-          page,
-          perPage,
-          isDevFixture: false,
-        };
+          const total = Number(headers.get('x-wp-total') || data.length);
+          const totalPages = Math.max(1, Number(headers.get('x-wp-totalpages') || 1));
+          result = {
+            products: data.map(mapStoreApiProduct),
+            total,
+            totalPages,
+            page,
+            perPage,
+            isDevFixture: false,
+          };
+        } catch {
+          // Fall back to dev fixtures if Store API times out or fails
+        }
+      }
+
+      if (!result || !result.products.length) {
+        return getDevProductList(params, page, perPage, search, categorySlug);
       }
 
       for (const p of result.products) {
@@ -454,7 +473,7 @@ export async function listProducts(params: ProductQueryParams = {}): Promise<Pro
       return result;
     } catch (err) {
       if (staleEntry) return staleEntry.value;
-      throw err;
+      return getDevProductList(params, page, perPage, search, categorySlug);
     } finally {
       inflightProductLists.delete(cacheKey);
     }
