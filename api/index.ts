@@ -25,7 +25,12 @@ app.use(
 );
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-app.use('/api', createApiRouter());
+// Vercel can invoke this function with either the original `/api/*` path or
+// the path after stripping the function prefix. Mount the same router at both
+// levels so rewrites work consistently across Vercel and local development.
+const apiRouter = createApiRouter();
+app.use('/api', apiRouter);
+app.use('/', apiRouter);
 
 app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
   if (!err) return next();
