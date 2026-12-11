@@ -1,8 +1,8 @@
 import type { Product, ProductReview } from '../types/commerce';
 import { apiRequest } from './apiClient';
 
-const STORAGE_PREFIX = 'kira_cache_v1:';
-const INDEX_STORAGE_KEY = 'kira_cache_v1:_index';
+const STORAGE_PREFIX = 'kira_cache_v2:';
+const INDEX_STORAGE_KEY = 'kira_cache_v2:_index';
 const MAX_STORAGE_KEYS = 75;
 
 interface StoredCacheEnvelope<T> {
@@ -43,9 +43,12 @@ export function getCacheEntry<T>(key: string): { data: T; isFresh: boolean } | n
   const now = Date.now();
   const inMem = memoryCache.get(key) as StoredCacheEnvelope<T> | undefined;
   if (inMem) {
+    const isEmptyProductList =
+      Array.isArray((inMem.data as { products?: unknown[] })?.products) &&
+      (inMem.data as { products: unknown[] }).products.length === 0;
     return {
       data: inMem.data,
-      isFresh: now - inMem.savedAt < inMem.ttlMs,
+      isFresh: !isEmptyProductList && (now - inMem.savedAt < inMem.ttlMs),
     };
   }
 
@@ -55,9 +58,12 @@ export function getCacheEntry<T>(key: string): { data: T; isFresh: boolean } | n
     const parsed = JSON.parse(raw) as StoredCacheEnvelope<T>;
     if (!parsed || typeof parsed.savedAt !== 'number') return null;
     memoryCache.set(key, parsed);
+    const isEmptyProductList =
+      Array.isArray((parsed.data as { products?: unknown[] })?.products) &&
+      (parsed.data as { products: unknown[] }).products.length === 0;
     return {
       data: parsed.data,
-      isFresh: now - parsed.savedAt < (parsed.ttlMs || 1000 * 60 * 10),
+      isFresh: !isEmptyProductList && (now - parsed.savedAt < (parsed.ttlMs || 1000 * 60 * 10)),
     };
   } catch {
     return null;
@@ -65,6 +71,14 @@ export function getCacheEntry<T>(key: string): { data: T; isFresh: boolean } | n
 }
 
 export function setCacheEntry<T>(key: string, data: T, ttlMs = 1000 * 60 * 10): void {
+  // Never persist an empty product list as long-lived cache
+  const isEmptyProductList =
+    Array.isArray((data as { products?: unknown[] })?.products) &&
+    (data as { products: unknown[] }).products.length === 0;
+  if (isEmptyProductList) {
+    return;
+  }
+
   const envelope: StoredCacheEnvelope<T> = {
     data,
     savedAt: Date.now(),
@@ -140,7 +154,11 @@ export async function cachedApiFetch<T>(
   const ttlMs = options.ttlMs ?? 1000 * 60 * 10;
   const cached = options.forceRefresh ? null : getCacheEntry<T>(cacheKey);
 
-  if (cached?.isFresh) {
+  const hasEmptyProducts =
+    Array.isArray((cached?.data as { products?: unknown[] })?.products) &&
+    (cached?.data as { products: unknown[] }).products.length === 0;
+
+  if (cached?.isFresh && !hasEmptyProducts) {
     return cached.data;
   }
 
@@ -156,11 +174,11 @@ export async function cachedApiFetch<T>(
         inflightRequests.delete(cacheKey);
       });
     inflightRequests.set(cacheKey, inflight);
-  } else if (options.onUpdate && cached) {
+  } else if (options.onUpdate && cached && !hasEmptyProducts) {
     inflight.then((fresh) => options.onUpdate?.(fresh)).catch(() => null);
   }
 
-  if (cached) {
+  if (cached && !hasEmptyProducts) {
     // Return stale browser cache immediately while revalidating silently in the background
     inflight.catch(() => null);
     return cached.data;

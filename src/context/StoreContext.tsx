@@ -900,5 +900,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 export function useStore(): StoreContextValue {
   const ctx = useContext(StoreContext);
   if (!ctx) throw new Error('useStore must be used inside StoreProvider');
-  return ctx;
+  return {
+    ...ctx,
+    cart: ctx.cart || EMPTY_CART,
+  };
 }

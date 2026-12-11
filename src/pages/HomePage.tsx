@@ -56,18 +56,34 @@ export function HomePage() {
       onUpdate: (fresh) => {
         if (cancelled) return;
         const list = fresh.products || [];
-        seedProductCache(list);
-        setProducts(list);
+        if (list.length > 0) {
+          seedProductCache(list);
+          setProducts(list);
+        }
       },
     })
-      .then((res) => {
+      .then(async (res) => {
         if (cancelled) return;
-        const list = res.products || [];
-        seedProductCache(list);
-        setProducts(list);
+        let list = res.products || [];
+        if (list.length === 0) {
+          const fallback = await apiRequest<{ products: Product[] }>('/api/products?perPage=12').catch(() => null);
+          if (fallback?.products?.length) {
+            list = fallback.products;
+          }
+        }
+        if (list.length > 0) {
+          seedProductCache(list);
+          setProducts(list);
+        }
       })
-      .catch(() => {
-        if (!cancelled && !existing?.data?.products?.length) setProducts([]);
+      .catch(async () => {
+        if (!cancelled && !existing?.data?.products?.length) {
+          const fallback = await apiRequest<{ products: Product[] }>('/api/products?perPage=12').catch(() => null);
+          if (!cancelled && fallback?.products?.length) {
+            setProducts(fallback.products);
+            seedProductCache(fallback.products);
+          }
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -272,11 +288,29 @@ export function HomePage() {
               </div>
             ))}
           </div>
-        ) : (
+        ) : products.length > 0 ? (
           <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
             {products.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
+          </div>
+        ) : (
+          <div className="py-12 text-center bg-[#F3EFE9]/40 dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-8">
+            <p className="font-display text-xl text-[#1C1917] dark:text-[#F5F1EB]">
+              Formulations are currently syncing
+            </p>
+            <p className="mt-2 text-sm text-[#57534E] dark:text-[#B5ABA0]">
+              Browse the catalog or refresh to view latest formulations.
+            </p>
+            <div className="mt-5 flex items-center justify-center gap-3">
+              <a
+                href="/shop"
+                onClick={(e) => go(e, '/shop')}
+                className="px-5 py-2.5 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] text-xs font-medium rounded-md"
+              >
+                Browse All Formulations
+              </a>
+            </div>
           </div>
         )}
 

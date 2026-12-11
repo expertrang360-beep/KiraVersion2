@@ -110,7 +110,7 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
     const cacheKey = `shop:list:${queryStr}`;
     const existing = reloadTick === 0 ? getCacheEntry<{ products: Product[]; total: number; totalPages: number }>(cacheKey) : null;
 
-    if (existing?.data?.products) {
+    if (existing?.data?.products && existing.data.products.length > 0) {
       setProducts(existing.data.products);
       setTotal(existing.data.total || 0);
       setTotalPages(existing.data.totalPages || 1);
@@ -130,10 +130,12 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
       onUpdate: (fresh) => {
         if (cancelled) return;
         const list = fresh.products || [];
-        seedProductCache(list);
-        setProducts(list);
-        setTotal(fresh.total || 0);
-        setTotalPages(fresh.totalPages || 1);
+        if (list.length > 0) {
+          seedProductCache(list);
+          setProducts(list);
+          setTotal(fresh.total || list.length);
+          setTotalPages(fresh.totalPages || 1);
+        }
       },
     })
       .then((res) => {
@@ -141,11 +143,11 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
         const list = res.products || [];
         seedProductCache(list);
         setProducts(list);
-        setTotal(res.total || 0);
+        setTotal(res.total || list.length);
         setTotalPages(res.totalPages || 1);
       })
       .catch((err) => {
-        if (cancelled || existing?.data?.products) return;
+        if (cancelled || (existing?.data?.products && existing.data.products.length > 0)) return;
         setError(err instanceof Error ? err.message : 'Unable to load catalog');
       })
       .finally(() => {

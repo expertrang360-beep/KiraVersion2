@@ -404,16 +404,18 @@ export async function listProducts(params: ProductQueryParams = {}): Promise<Pro
             },
           });
 
-          const total = Number(headers.get('x-wp-total') || data.length);
-          const totalPages = Math.max(1, Number(headers.get('x-wp-totalpages') || 1));
-          result = {
-            products: data.map(mapWooProduct),
-            total,
-            totalPages,
-            page,
-            perPage,
-            isDevFixture: false,
-          };
+          if (Array.isArray(data) && data.length > 0) {
+            const total = Number(headers.get('x-wp-total') || data.length);
+            const totalPages = Math.max(1, Number(headers.get('x-wp-totalpages') || 1));
+            result = {
+              products: data.map(mapWooProduct),
+              total,
+              totalPages,
+              page,
+              perPage,
+              isDevFixture: false,
+            };
+          }
         } catch {
           // Fall back to public Store API if REST key lacks permissions or is blocked
         }
@@ -443,16 +445,18 @@ export async function listProducts(params: ProductQueryParams = {}): Promise<Pro
             timeoutMs: 12000,
           });
 
-          const total = Number(headers.get('x-wp-total') || data.length);
-          const totalPages = Math.max(1, Number(headers.get('x-wp-totalpages') || 1));
-          result = {
-            products: data.map(mapStoreApiProduct),
-            total,
-            totalPages,
-            page,
-            perPage,
-            isDevFixture: false,
-          };
+          if (Array.isArray(data) && data.length > 0) {
+            const total = Number(headers.get('x-wp-total') || data.length);
+            const totalPages = Math.max(1, Number(headers.get('x-wp-totalpages') || 1));
+            result = {
+              products: data.map(mapStoreApiProduct),
+              total,
+              totalPages,
+              page,
+              perPage,
+              isDevFixture: false,
+            };
+          }
         } catch {
           // Fall back to dev fixtures if Store API times out or fails
         }
@@ -521,11 +525,22 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
       }
 
       if (!product) {
-        const { data } = await wooStoreApiRequest<StoreApiRawProduct[]>('products', {
-          query: { slug: cleanSlug },
-        });
-        if (data.length) {
-          product = mapStoreApiProduct(data[0]);
+        try {
+          const { data } = await wooStoreApiRequest<StoreApiRawProduct[]>('products', {
+            query: { slug: cleanSlug },
+          });
+          if (data && data.length) {
+            product = mapStoreApiProduct(data[0]);
+          }
+        } catch {
+          // fallback below
+        }
+      }
+
+      if (!product) {
+        const devFound = DEV_PRODUCTS.find((p) => p.slug === cleanSlug);
+        if (devFound) {
+          product = applyProductOverride(devFound);
         }
       }
 
@@ -571,11 +586,26 @@ export async function getProductById(id: number): Promise<Product | null> {
   }
 
   if (!product) {
-    const { data } = await wooStoreApiRequest<StoreApiRawProduct>(`products/${id}`);
-    product = mapStoreApiProduct(data);
+    try {
+      const { data } = await wooStoreApiRequest<StoreApiRawProduct>(`products/${id}`);
+      if (data) {
+        product = mapStoreApiProduct(data);
+      }
+    } catch {
+      // fallback below
+    }
   }
 
-  catalogCache.set(cacheKey, product, 1000 * 60 * 10);
+  if (!product) {
+    const devFound = DEV_PRODUCTS.find((p) => p.id === id);
+    if (devFound) {
+      product = applyProductOverride(devFound);
+    }
+  }
+
+  if (product) {
+    catalogCache.set(cacheKey, product, 1000 * 60 * 10);
+  }
   return product;
 }
 
