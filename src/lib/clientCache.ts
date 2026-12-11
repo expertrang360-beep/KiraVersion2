@@ -46,9 +46,12 @@ export function getCacheEntry<T>(key: string): { data: T; isFresh: boolean } | n
     const isEmptyProductList =
       Array.isArray((inMem.data as { products?: unknown[] })?.products) &&
       (inMem.data as { products: unknown[] }).products.length === 0;
+    const isEmptyCategoryList =
+      Array.isArray((inMem.data as { categories?: unknown[] })?.categories) &&
+      (inMem.data as { categories: unknown[] }).categories.length === 0;
     return {
       data: inMem.data,
-      isFresh: !isEmptyProductList && (now - inMem.savedAt < inMem.ttlMs),
+      isFresh: !isEmptyProductList && !isEmptyCategoryList && (now - inMem.savedAt < inMem.ttlMs),
     };
   }
 
@@ -61,9 +64,12 @@ export function getCacheEntry<T>(key: string): { data: T; isFresh: boolean } | n
     const isEmptyProductList =
       Array.isArray((parsed.data as { products?: unknown[] })?.products) &&
       (parsed.data as { products: unknown[] }).products.length === 0;
+    const isEmptyCategoryList =
+      Array.isArray((parsed.data as { categories?: unknown[] })?.categories) &&
+      (parsed.data as { categories: unknown[] }).categories.length === 0;
     return {
       data: parsed.data,
-      isFresh: !isEmptyProductList && (now - parsed.savedAt < (parsed.ttlMs || 1000 * 60 * 10)),
+      isFresh: !isEmptyProductList && !isEmptyCategoryList && (now - parsed.savedAt < (parsed.ttlMs || 1000 * 60 * 10)),
     };
   } catch {
     return null;
@@ -71,11 +77,14 @@ export function getCacheEntry<T>(key: string): { data: T; isFresh: boolean } | n
 }
 
 export function setCacheEntry<T>(key: string, data: T, ttlMs = 1000 * 60 * 10): void {
-  // Never persist an empty product list as long-lived cache
+  // Never persist an empty product or category list as long-lived cache
   const isEmptyProductList =
     Array.isArray((data as { products?: unknown[] })?.products) &&
     (data as { products: unknown[] }).products.length === 0;
-  if (isEmptyProductList) {
+  const isEmptyCategoryList =
+    Array.isArray((data as { categories?: unknown[] })?.categories) &&
+    (data as { categories: unknown[] }).categories.length === 0;
+  if (isEmptyProductList || isEmptyCategoryList) {
     return;
   }
 
@@ -157,8 +166,11 @@ export async function cachedApiFetch<T>(
   const hasEmptyProducts =
     Array.isArray((cached?.data as { products?: unknown[] })?.products) &&
     (cached?.data as { products: unknown[] }).products.length === 0;
+  const hasEmptyCategories =
+    Array.isArray((cached?.data as { categories?: unknown[] })?.categories) &&
+    (cached?.data as { categories: unknown[] }).categories.length === 0;
 
-  if (cached?.isFresh && !hasEmptyProducts) {
+  if (cached?.isFresh && !hasEmptyProducts && !hasEmptyCategories) {
     return cached.data;
   }
 
@@ -174,11 +186,11 @@ export async function cachedApiFetch<T>(
         inflightRequests.delete(cacheKey);
       });
     inflightRequests.set(cacheKey, inflight);
-  } else if (options.onUpdate && cached && !hasEmptyProducts) {
+  } else if (options.onUpdate && cached && !hasEmptyProducts && !hasEmptyCategories) {
     inflight.then((fresh) => options.onUpdate?.(fresh)).catch(() => null);
   }
 
-  if (cached && !hasEmptyProducts) {
+  if (cached && !hasEmptyProducts && !hasEmptyCategories) {
     // Return stale browser cache immediately while revalidating silently in the background
     inflight.catch(() => null);
     return cached.data;

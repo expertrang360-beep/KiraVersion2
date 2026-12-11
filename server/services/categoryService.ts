@@ -55,30 +55,43 @@ export async function listCategories(): Promise<ProductCategory[]> {
   }
 
   const cached = catalogCache.get<ProductCategory[]>('categories:all');
-  if (cached) return cached;
+  if (cached && cached.length > 0) return cached;
 
   if (inflightCategories) return inflightCategories;
 
   inflightCategories = (async () => {
     try {
-      let rawCategories: WooRawCategory[];
+      let rawCategories: WooRawCategory[] = [];
       if (isWooRestConfigured()) {
         try {
           const { data } = await wooRestRequest<WooRawCategory[]>('products/categories', {
             query: { per_page: 100, hide_empty: true },
           });
-          rawCategories = data;
+          if (Array.isArray(data) && data.length > 0) {
+            rawCategories = data;
+          }
         } catch {
+          // fall through to Store API
+        }
+      }
+
+      if (!rawCategories.length) {
+        try {
           const { data } = await wooStoreApiRequest<WooRawCategory[]>('products/categories', {
             query: { per_page: 100 },
+            timeoutMs: 6500,
           });
-          rawCategories = data;
+          if (Array.isArray(data) && data.length > 0) {
+            rawCategories = data;
+          }
+        } catch {
+          // fall back to DEV_CATEGORIES
         }
-      } else {
-        const { data } = await wooStoreApiRequest<WooRawCategory[]>('products/categories', {
-          query: { per_page: 100 },
-        });
-        rawCategories = data;
+      }
+
+      if (!rawCategories.length) {
+        catalogCache.set('categories:all', DEV_CATEGORIES, 1000 * 60 * 30);
+        return DEV_CATEGORIES;
       }
 
       const mapped = rawCategories
@@ -90,8 +103,11 @@ export async function listCategories(): Promise<ProductCategory[]> {
           return b.count - a.count;
         });
 
-      catalogCache.set('categories:all', mapped, 1000 * 60 * 15);
-      return mapped;
+      const finalCategories = mapped.length > 0 ? mapped : DEV_CATEGORIES;
+      catalogCache.set('categories:all', finalCategories, 1000 * 60 * 30);
+      return finalCategories;
+    } catch {
+      return DEV_CATEGORIES;
     } finally {
       inflightCategories = null;
     }

@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: kira-secret-skincare-store
+    env: node
+    region: oregon
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm run start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: WOOCOMMERCE_STORE_URL
+        value: https://kirasecretskincare1.com
+      - key: WOOCOMMERCE_CONSUMER_KEY
+        sync: false
+      - key: WOOCOMMERCE_CONSUMER_SECRET
+        sync: false
+      - key: WOOCOMMERCE_WEBHOOK_SECRET
+        sync: false
+      - key: NOMBA_API_BASE_URL
+        value: https://api.nomba.com
+      - key: NOMBA_CLIENT_ID
+        sync: false
+      - key: NOMBA_SECRET_KEY
+        sync: false
+      - key: NOMBA_ACCOUNT_ID
+        sync: false
+      - key: NOMBA_PUBLIC_KEY
+        sync: false
+      - key: ADMIN_PASSCODE
+        sync: false

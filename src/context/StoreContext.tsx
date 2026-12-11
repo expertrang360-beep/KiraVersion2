@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest, setInMemoryCartToken, setInMemorySessionToken } from '../lib/apiClient';
-import { cachedApiFetch, getCachedProductById, setCacheEntry } from '../lib/clientCache';
+import { cachedApiFetch, getCacheEntry, getCachedProductById, setCacheEntry } from '../lib/clientCache';
 import { DEFAULT_NGN_CURRENCY, formatConvertedMoney } from '../lib/format';
 import type {
   CartItem,
@@ -235,8 +235,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [customer, setCustomer] = useState<CustomerProfile | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
 
-  const [categories, setCategories] = useState<ProductCategory[]>([]);
-  const [categoriesLoading, setCategoriesLoading] = useState<boolean>(true);
+  const [categories, setCategories] = useState<ProductCategory[]>(() => {
+    const cached = getCacheEntry<{ categories: ProductCategory[] }>('catalog:categories')?.data?.categories;
+    return Array.isArray(cached) && cached.length > 0 ? cached : [];
+  });
+  const [categoriesLoading, setCategoriesLoading] = useState<boolean>(() => {
+    const cached = getCacheEntry<{ categories: ProductCategory[] }>('catalog:categories')?.data?.categories;
+    return !(Array.isArray(cached) && cached.length > 0);
+  });
   const [wishlistIds, setWishlistIds] = useState<number[]>(() => readIdList(GUEST_WISHLIST_KEY));
   const [compareIds, setCompareIds] = useState<number[]>([]);
   const [health, setHealth] = useState<IntegrationHealthStatus | null>(null);
@@ -442,12 +448,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .then((cfg) => setShippingConfig(cfg))
       .catch(() => null);
 
-    setCategoriesLoading(true);
     cachedApiFetch<{ categories: ProductCategory[] }>('catalog:categories', '/api/categories', {
       ttlMs: 1000 * 60 * 15,
-      onUpdate: (res) => setCategories(res.categories || []),
+      onUpdate: (res) => {
+        if (Array.isArray(res.categories) && res.categories.length > 0) {
+          setCategories(res.categories);
+        }
+      },
     })
-      .then((res) => setCategories(res.categories || []))
+      .then((res) => {
+        if (Array.isArray(res.categories) && res.categories.length > 0) {
+          setCategories(res.categories);
+        }
+      })
       .catch(() => null)
       .finally(() => setCategoriesLoading(false));
 

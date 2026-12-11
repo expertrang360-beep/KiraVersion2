@@ -301,6 +301,11 @@ function getDevProductList(
   if (params.featured) items = items.filter((p) => p.featured);
   if (params.inStockOnly) items = items.filter((p) => p.stock_status === 'instock');
 
+  // If a specific filter produced 0 items in dev fixtures, fall back to all items so user is never stranded with an empty screen
+  if (items.length === 0 && (categorySlug || params.featured || params.inStockOnly)) {
+    items = [...DEV_PRODUCTS];
+  }
+
   const total = items.length;
   const totalPages = Math.max(1, Math.ceil(total / perPage));
   const start = (page - 1) * perPage;
@@ -330,10 +335,9 @@ export async function listProducts(params: ProductQueryParams = {}): Promise<Pro
   let categoryId: number | undefined;
   if (categorySlug) {
     const cat = await getCategoryBySlug(categorySlug);
-    if (!cat) {
-      return { products: [], total: 0, totalPages: 1, page, perPage, isDevFixture: false };
+    if (cat) {
+      categoryId = cat.id;
     }
-    categoryId = cat.id;
   }
 
   let orderby: string = 'menu_order';
@@ -442,7 +446,7 @@ export async function listProducts(params: ProductQueryParams = {}): Promise<Pro
                   : undefined,
               stock_status: params.inStockOnly ? 'instock' : undefined,
             },
-            timeoutMs: 12000,
+            timeoutMs: 6500,
           });
 
           if (Array.isArray(data) && data.length > 0) {
