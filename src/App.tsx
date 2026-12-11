@@ -10,6 +10,7 @@ import { Navbar } from './components/Navbar';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { OrderModal } from './components/OrderModal';
 import { ProductQuickViewModal } from './components/ProductQuickViewModal';
+import { WhatsAppConcierge } from './components/WhatsAppConcierge';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { HomePage } from './pages/HomePage';
 
@@ -28,6 +29,21 @@ const OrderDetailPage = lazy(() =>
 );
 const OrderHistoryPage = lazy(() =>
   import('./pages/AccountPages').then((m) => ({ default: m.OrderHistoryPage }))
+);
+const DownloadsPage = lazy(() =>
+  import('./pages/AccountPages').then((m) => ({ default: m.DownloadsPage }))
+);
+const EditAccountPage = lazy(() =>
+  import('./pages/AccountPages').then((m) => ({ default: m.EditAccountPage }))
+);
+const EditAddressPage = lazy(() =>
+  import('./pages/AccountPages').then((m) => ({ default: m.EditAddressPage }))
+);
+const PaymentMethodsPage = lazy(() =>
+  import('./pages/AccountPages').then((m) => ({ default: m.PaymentMethodsPage }))
+);
+const LostPasswordPage = lazy(() =>
+  import('./pages/AccountPages').then((m) => ({ default: m.LostPasswordPage }))
 );
 const TrackOrderPage = lazy(() =>
   import('./pages/AccountPages').then((m) => ({ default: m.TrackOrderPage }))
@@ -56,6 +72,12 @@ const CartPage = lazy(() =>
 const CheckoutPage = lazy(() =>
   import('./pages/CheckoutPage').then((m) => ({ default: m.CheckoutPage }))
 );
+const OrderPayPage = lazy(() =>
+  import('./pages/CheckoutPage').then((m) => ({ default: m.OrderPayPage }))
+);
+const OrderReceivedPage = lazy(() =>
+  import('./pages/CheckoutPage').then((m) => ({ default: m.OrderReceivedPage }))
+);
 const WishlistPage = lazy(() =>
   import('./pages/WishlistPage').then((m) => ({ default: m.WishlistPage }))
 );
@@ -66,9 +88,9 @@ const AdminPanelPage = lazy(() =>
 function RouteLoadingFallback() {
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-4 animate-pulse">
-      <div className="h-7 w-48 bg-[#F3EFE9] dark:bg-[#1B1815] rounded" />
-      <div className="h-4 w-80 bg-[#F3EFE9] dark:bg-[#1B1815] rounded" />
-      <div className="h-48 w-full bg-[#F3EFE9] dark:bg-[#1B1815] rounded-xl" />
+      <div className="h-7 w-48 bg-[#F4F7FC] dark:bg-[#131C2E] rounded" />
+      <div className="h-4 w-80 bg-[#F4F7FC] dark:bg-[#131C2E] rounded" />
+      <div className="h-48 w-full bg-[#F4F7FC] dark:bg-[#131C2E] rounded-xl" />
     </div>
   );
 }
@@ -99,6 +121,14 @@ function StorefrontRouter() {
     pageContent = <CheckoutPage />;
   } else if (cleanPath === '/checkout/verify') {
     pageContent = <CheckoutPage verifyMode />;
+  } else if (cleanPath.startsWith('/checkout/order-pay/')) {
+    const orderId = Number(cleanPath.slice('/checkout/order-pay/'.length));
+    pageContent = <OrderPayPage orderId={orderId} orderKey={searchParams.get('key') || undefined} />;
+  } else if (cleanPath.startsWith('/checkout/order-received/')) {
+    const orderId = Number(cleanPath.slice('/checkout/order-received/'.length));
+    pageContent = (
+      <OrderReceivedPage orderId={orderId} orderKey={searchParams.get('key') || undefined} />
+    );
   } else if (cleanPath === '/login') {
     pageContent = <LoginPage />;
   } else if (cleanPath === '/register') {
@@ -107,9 +137,28 @@ function StorefrontRouter() {
     pageContent = <MyAccountPage />;
   } else if (cleanPath === '/my-account/orders') {
     pageContent = <OrderHistoryPage />;
+  } else if (cleanPath.startsWith('/my-account/view-order/')) {
+    const orderId = Number(cleanPath.slice('/my-account/view-order/'.length));
+    pageContent = <OrderDetailPage orderId={orderId} />;
   } else if (cleanPath.startsWith('/my-account/orders/')) {
     const orderId = Number(cleanPath.slice('/my-account/orders/'.length));
     pageContent = <OrderDetailPage orderId={orderId} />;
+  } else if (cleanPath === '/my-account/downloads') {
+    pageContent = <DownloadsPage />;
+  } else if (cleanPath === '/my-account/edit-account') {
+    pageContent = <EditAccountPage />;
+  } else if (cleanPath === '/my-account/edit-address') {
+    pageContent = <EditAddressPage />;
+  } else if (cleanPath === '/my-account/payment-methods') {
+    pageContent = <PaymentMethodsPage mode="list" />;
+  } else if (cleanPath === '/my-account/add-payment-method') {
+    pageContent = <PaymentMethodsPage mode="add" />;
+  } else if (cleanPath === '/my-account/delete-payment-method') {
+    pageContent = <PaymentMethodsPage mode="delete" />;
+  } else if (cleanPath === '/my-account/set-default-payment-method') {
+    pageContent = <PaymentMethodsPage mode="default" />;
+  } else if (cleanPath === '/my-account/lost-password') {
+    pageContent = <LostPasswordPage />;
   } else if (cleanPath === '/wishlist') {
     pageContent = <WishlistPage />;
   } else if (cleanPath === '/track-order') {
@@ -139,15 +188,15 @@ function StorefrontRouter() {
   } else {
     pageContent = (
       <div className="max-w-lg mx-auto px-4 py-24 text-center space-y-4">
-        <p className="text-xs uppercase tracking-wider text-[#7C5C3E] dark:text-[#C7A07A]">404</p>
-        <h1 className="font-display text-4xl text-[#1C1917] dark:text-[#F5F1EB]">Page Not Found</h1>
-        <p className="text-sm text-[#57534E] dark:text-[#B5ABA0]">
+        <p className="text-xs uppercase tracking-wider text-[#2370F4] dark:text-[#60A5FA]">404</p>
+        <h1 className="font-display text-4xl text-[#172337] dark:text-[#F8FAFC]">Page Not Found</h1>
+        <p className="text-sm text-[#526075] dark:text-[#94A3B8]">
           The page you requested could not be found. Browse our skincare collection instead.
         </p>
         <button
           type="button"
           onClick={() => navigate('/shop')}
-          className="px-6 py-3 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] text-sm rounded-md"
+          className="px-6 py-3 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-sm rounded-md"
         >
           Explore Shop
         </button>
@@ -156,10 +205,10 @@ function StorefrontRouter() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5] dark:bg-[#12100E] text-[#1C1917] dark:text-[#F5F1EB]">
+    <div className="min-h-screen flex flex-col bg-[#FFFFFF] dark:bg-[#0B111D] text-[#172337] dark:text-[#F8FAFC]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:bg-[#1C1917] dark:focus:bg-[#F5F1EB] focus:text-[#FAF8F5] dark:focus:text-[#12100E] focus:text-xs focus:font-medium focus:rounded-md"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:bg-[#172337] dark:focus:bg-[#F8FAFC] focus:text-[#FFFFFF] dark:focus:text-[#0B111D] focus:text-xs focus:font-medium focus:rounded-md"
       >
         Skip to main content
       </a>
@@ -172,12 +221,13 @@ function StorefrontRouter() {
       <ProductQuickViewModal />
       <OrderModal />
       <OfflineIndicator />
+      <WhatsAppConcierge />
 
       {toastMessage && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] text-xs font-medium px-4 py-3 rounded-md shadow-lg"
+          className="fixed bottom-5 right-5 z-50 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium px-4 py-3 rounded-md shadow-lg"
         >
           {toastMessage}
         </div>

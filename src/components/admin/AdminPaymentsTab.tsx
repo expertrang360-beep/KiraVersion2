@@ -208,13 +208,13 @@ export function AdminPaymentsTab({
   };
 
   const inputClass =
-    'w-full bg-white dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] rounded-md px-3 py-2 text-sm text-[#1C1917] dark:text-[#F5F1EB] placeholder:text-[#8A7F74] dark:placeholder:text-[#8E8479] focus:outline-none focus:border-[#7C5C3E] dark:focus:border-[#C7A07A]';
+    'w-full bg-white dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-md px-3 py-2 text-sm text-[#172337] dark:text-[#F8FAFC] placeholder:text-[#8A7F74] dark:placeholder:text-[#8E8479] focus:outline-none focus:border-[#2370F4] dark:focus:border-[#60A5FA]';
 
   if (loading || !draft) {
     return (
       <div className="space-y-4 animate-pulse">
-        <div className="h-44 bg-[#F3EFE9] dark:bg-[#1B1815] rounded-xl" />
-        <div className="h-44 bg-[#F3EFE9] dark:bg-[#1B1815] rounded-xl" />
+        <div className="h-44 bg-[#F4F7FC] dark:bg-[#131C2E] rounded-xl" />
+        <div className="h-44 bg-[#F4F7FC] dark:bg-[#131C2E] rounded-xl" />
       </div>
     );
   }
@@ -222,7 +222,7 @@ export function AdminPaymentsTab({
   return (
     <form onSubmit={handleSave} className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-[#57534E] dark:text-[#B5ABA0] tabular-nums">
+        <p className="text-xs text-[#526075] dark:text-[#94A3B8] tabular-nums">
           {draft.methods.filter((m) => m.enabled).length} of {draft.methods.length} methods enabled · Last updated{' '}
           {new Date(draft.updatedAt).toLocaleString()}
         </p>
@@ -230,7 +230,7 @@ export function AdminPaymentsTab({
           <button
             type="button"
             onClick={handleAddCustomMethod}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#E6DFD5] dark:border-[#322C26] bg-white dark:bg-[#221E1A] rounded-md text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB] hover:border-[#7C5C3E] dark:hover:border-[#C7A07A] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#E2E8F0] dark:border-[#25344D] bg-white dark:bg-[#172337] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA] whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Custom Method</span>
@@ -239,7 +239,7 @@ export function AdminPaymentsTab({
             type="button"
             onClick={handleReset}
             disabled={resetting}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#E6DFD5] dark:border-[#322C26] bg-white dark:bg-[#221E1A] rounded-md text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB] hover:border-[#7C5C3E] dark:hover:border-[#C7A07A] disabled:opacity-60 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#E2E8F0] dark:border-[#25344D] bg-white dark:bg-[#172337] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA] disabled:opacity-60 whitespace-nowrap shrink-0"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>{resetting ? 'Resetting...' : 'Reset Defaults'}</span>
@@ -250,34 +250,34 @@ export function AdminPaymentsTab({
       {draft.methods.map((method) => (
         <div
           key={method.id}
-          className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-5 space-y-4"
+          className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-5 space-y-4"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6DFD5] dark:border-[#322C26] pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-[#25344D] pb-3">
             <div>
-              <p className="text-xs text-[#7C5C3E] dark:text-[#C7A07A]">
+              <p className="text-xs text-[#2370F4] dark:text-[#60A5FA]">
                 {methodTypeLabel(method.type)} · {method.id}
               </p>
-              <h3 className="font-display text-xl text-[#1C1917] dark:text-[#F5F1EB]">
+              <h3 className="font-display text-xl text-[#172337] dark:text-[#F8FAFC]">
                 {method.title || 'Untitled Method'}
               </h3>
             </div>
             <div className="flex flex-wrap items-center gap-4 text-xs">
-              <label className="inline-flex items-center gap-2 cursor-pointer text-[#1C1917] dark:text-[#F5F1EB] font-medium">
+              <label className="inline-flex items-center gap-2 cursor-pointer text-[#172337] dark:text-[#F8FAFC] font-medium">
                 <input
                   type="checkbox"
                   checked={method.enabled}
                   onChange={(e) => updateMethod(method.id, { enabled: e.target.checked })}
-                  className="accent-[#7C5C3E]"
+                  className="accent-[#2370F4]"
                 />
                 <span>Enabled</span>
               </label>
-              <label className="inline-flex items-center gap-2 cursor-pointer text-[#57534E] dark:text-[#B5ABA0]">
+              <label className="inline-flex items-center gap-2 cursor-pointer text-[#526075] dark:text-[#94A3B8]">
                 <input
                   type="radio"
                   name="admin-default-payment"
                   checked={Boolean(method.isDefault)}
                   onChange={() => setDefaultMethod(method.id)}
-                  className="accent-[#7C5C3E]"
+                  className="accent-[#2370F4]"
                 />
                 <span>Default</span>
               </label>
@@ -298,7 +298,7 @@ export function AdminPaymentsTab({
             <div className="md:col-span-6">
               <label
                 htmlFor={`adm-pm-title-${method.id}`}
-                className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1"
+                className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1"
               >
                 Checkout Title
               </label>
@@ -314,7 +314,7 @@ export function AdminPaymentsTab({
             <div className="md:col-span-2">
               <label
                 htmlFor={`adm-pm-order-${method.id}`}
-                className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1"
+                className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1"
               >
                 Sort Order
               </label>
@@ -331,7 +331,7 @@ export function AdminPaymentsTab({
               />
             </div>
             <div className="md:col-span-4">
-              <span className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1.5">
+              <span className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1.5">
                 Accepted Currencies
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -344,8 +344,8 @@ export function AdminPaymentsTab({
                       onClick={() => toggleCurrency(method.id, code)}
                       className={`px-2 py-1 text-[11px] font-medium rounded border transition-colors ${
                         active
-                          ? 'bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] border-[#1C1917] dark:border-[#F5F1EB]'
-                          : 'bg-[#FAF8F5] dark:bg-[#1B1815] text-[#57534E] dark:text-[#B5ABA0] border-[#E6DFD5] dark:border-[#322C26]'
+                          ? 'bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] border-[#172337] dark:border-[#F8FAFC]'
+                          : 'bg-[#FFFFFF] dark:bg-[#131C2E] text-[#526075] dark:text-[#94A3B8] border-[#E2E8F0] dark:border-[#25344D]'
                       }`}
                     >
                       {code}
@@ -360,7 +360,7 @@ export function AdminPaymentsTab({
             <div>
               <label
                 htmlFor={`adm-pm-desc-${method.id}`}
-                className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1"
+                className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1"
               >
                 Subtitle
               </label>
@@ -375,7 +375,7 @@ export function AdminPaymentsTab({
             <div>
               <label
                 htmlFor={`adm-pm-inst-${method.id}`}
-                className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1"
+                className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1"
               >
                 Instructions
               </label>
@@ -390,8 +390,8 @@ export function AdminPaymentsTab({
           </div>
 
           {method.type === 'online-gateway' && nombaEnv && (
-            <div className="bg-[#FAF8F5] dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] rounded-lg p-3.5 text-xs flex flex-wrap items-center justify-between gap-2">
-              <span className="font-medium text-[#1C1917] dark:text-[#F5F1EB]">
+            <div className="bg-[#FFFFFF] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg p-3.5 text-xs flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-[#172337] dark:text-[#F8FAFC]">
                 Nomba Server Gateway Secrets
               </span>
               <span
@@ -409,15 +409,15 @@ export function AdminPaymentsTab({
           )}
 
           {method.type === 'bank_transfer' && (
-            <div className="pt-2 border-t border-[#E6DFD5] dark:border-[#322C26] space-y-2.5">
+            <div className="pt-2 border-t border-[#E2E8F0] dark:border-[#25344D] space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#1C1917] dark:text-[#F5F1EB]">
+                <span className="text-xs font-semibold text-[#172337] dark:text-[#F8FAFC]">
                   Bank Receiving Accounts
                 </span>
                 <button
                   type="button"
                   onClick={() => addBankAccount(method.id)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#E6DFD5] dark:border-[#322C26] rounded text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB] hover:border-[#7C5C3E] dark:hover:border-[#C7A07A]"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#E2E8F0] dark:border-[#25344D] rounded text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA]"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Add Account</span>
@@ -426,10 +426,10 @@ export function AdminPaymentsTab({
               {(method.bankAccounts || []).map((acct) => (
                 <div
                   key={acct.id}
-                  className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 rounded-lg bg-[#FAF8F5] dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] items-end"
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 rounded-lg bg-[#FFFFFF] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] items-end"
                 >
                   <div className="sm:col-span-3">
-                    <span className="block text-[11px] text-[#57534E] dark:text-[#B5ABA0] mb-1">Bank</span>
+                    <span className="block text-[11px] text-[#526075] dark:text-[#94A3B8] mb-1">Bank</span>
                     <input
                       type="text"
                       value={acct.bankName}
@@ -440,7 +440,7 @@ export function AdminPaymentsTab({
                     />
                   </div>
                   <div className="sm:col-span-3">
-                    <span className="block text-[11px] text-[#57534E] dark:text-[#B5ABA0] mb-1">
+                    <span className="block text-[11px] text-[#526075] dark:text-[#94A3B8] mb-1">
                       Account Name
                     </span>
                     <input
@@ -453,7 +453,7 @@ export function AdminPaymentsTab({
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <span className="block text-[11px] text-[#57534E] dark:text-[#B5ABA0] mb-1">Number</span>
+                    <span className="block text-[11px] text-[#526075] dark:text-[#94A3B8] mb-1">Number</span>
                     <input
                       type="text"
                       value={acct.accountNumber}
@@ -464,7 +464,7 @@ export function AdminPaymentsTab({
                     />
                   </div>
                   <div className="sm:col-span-1">
-                    <span className="block text-[11px] text-[#57534E] dark:text-[#B5ABA0] mb-1">Curr</span>
+                    <span className="block text-[11px] text-[#526075] dark:text-[#94A3B8] mb-1">Curr</span>
                     <input
                       type="text"
                       maxLength={6}
@@ -476,7 +476,7 @@ export function AdminPaymentsTab({
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <span className="block text-[11px] text-[#57534E] dark:text-[#B5ABA0] mb-1">SWIFT</span>
+                    <span className="block text-[11px] text-[#526075] dark:text-[#94A3B8] mb-1">SWIFT</span>
                     <input
                       type="text"
                       value={acct.routingOrSwift || ''}
@@ -491,7 +491,7 @@ export function AdminPaymentsTab({
                       type="button"
                       aria-label={`Remove ${acct.bankName || 'account'}`}
                       onClick={() => removeBankAccount(method.id, acct.id)}
-                      className="p-2 text-[#57534E] dark:text-[#B5ABA0] hover:text-[#991B1B] dark:hover:text-[#FCA5A5]"
+                      className="p-2 text-[#526075] dark:text-[#94A3B8] hover:text-[#991B1B] dark:hover:text-[#FCA5A5]"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -502,13 +502,13 @@ export function AdminPaymentsTab({
           )}
 
           {method.type === 'western_union' && method.remittanceDetails && (
-            <div className="pt-2 border-t border-[#E6DFD5] dark:border-[#322C26] space-y-3">
-              <span className="block text-xs font-semibold text-[#1C1917] dark:text-[#F5F1EB]">
+            <div className="pt-2 border-t border-[#E2E8F0] dark:border-[#25344D] space-y-3">
+              <span className="block text-xs font-semibold text-[#172337] dark:text-[#F8FAFC]">
                 Western Union Receiver Profile
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
-                  <span className="block text-[11px] text-[#57534E] dark:text-[#B5ABA0] mb-1">
+                  <span className="block text-[11px] text-[#526075] dark:text-[#94A3B8] mb-1">
                     Receiver Name
                   </span>
                   <input
@@ -526,7 +526,7 @@ export function AdminPaymentsTab({
                   />
                 </div>
                 <div>
-                  <span className="block text-[11px] text-[#57534E] dark:text-[#B5ABA0] mb-1">City</span>
+                  <span className="block text-[11px] text-[#526075] dark:text-[#94A3B8] mb-1">City</span>
                   <input
                     type="text"
                     value={method.remittanceDetails.receiverCity}
@@ -542,7 +542,7 @@ export function AdminPaymentsTab({
                   />
                 </div>
                 <div>
-                  <span className="block text-[11px] text-[#57534E] dark:text-[#B5ABA0] mb-1">Country</span>
+                  <span className="block text-[11px] text-[#526075] dark:text-[#94A3B8] mb-1">Country</span>
                   <input
                     type="text"
                     value={method.remittanceDetails.receiverCountry}
@@ -558,7 +558,7 @@ export function AdminPaymentsTab({
                   />
                 </div>
                 <div>
-                  <span className="block text-[11px] text-[#57534E] dark:text-[#B5ABA0] mb-1">
+                  <span className="block text-[11px] text-[#526075] dark:text-[#94A3B8] mb-1">
                     Payout Currency
                   </span>
                   <input
@@ -577,7 +577,7 @@ export function AdminPaymentsTab({
                 </div>
               </div>
               <div>
-                <span className="block text-[11px] text-[#57534E] dark:text-[#B5ABA0] mb-1">
+                <span className="block text-[11px] text-[#526075] dark:text-[#94A3B8] mb-1">
                   MTCN Instructions
                 </span>
                 <input
@@ -603,7 +603,7 @@ export function AdminPaymentsTab({
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] text-xs font-medium rounded-md hover:bg-[#332E2A] dark:hover:bg-[#E6DFD5] transition-colors disabled:opacity-60 whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium rounded-md hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] transition-colors disabled:opacity-60 whitespace-nowrap shrink-0"
         >
           <Check className="w-4 h-4" />
           <span>{saving ? 'Saving Payments...' : 'Save Payment Configuration'}</span>

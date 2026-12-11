@@ -93,3 +93,41 @@ export async function apiRequest<T>(
 
   return payload;
 }
+
+export async function downloadProtectedFile(path: string, fallbackName: string): Promise<void> {
+  const headers: Record<string, string> = {
+    'X-Requested-With': 'XMLHttpRequest',
+  };
+  if (inMemorySessionToken) {
+    headers.Authorization = `Bearer ${inMemorySessionToken}`;
+  }
+
+  const response = await fetch(path, {
+    method: 'GET',
+    headers,
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    const errPayload = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
+    throw new ApiError(
+      errPayload?.error || `Unable to download file (${response.status})`,
+      response.status,
+      errPayload?.code
+    );
+  }
+
+  const blob = await response.blob();
+  const disposition = response.headers.get('content-disposition') || '';
+  const match = disposition.match(/filename="?([^"]+)"?/i);
+  const filename = match?.[1] || fallbackName || 'kira-secret-download';
+
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+}

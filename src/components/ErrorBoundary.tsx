@@ -34,13 +34,13 @@ export class ErrorBoundary extends React.Component<
     }
 
     return (
-      <div className="min-h-screen bg-[#FAF8F5] dark:bg-[#12100E] text-[#1C1917] dark:text-[#F5F1EB] flex items-center justify-center px-4">
-        <div className="max-w-md w-full bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-8 text-center space-y-5">
-          <p className="text-xs uppercase tracking-[0.18em] text-[#7C5C3E] dark:text-[#C7A07A]">
+      <div className="min-h-screen bg-[#FFFFFF] dark:bg-[#0B111D] text-[#172337] dark:text-[#F8FAFC] flex items-center justify-center px-4">
+        <div className="max-w-md w-full bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-8 text-center space-y-5">
+          <p className="text-xs uppercase tracking-[0.18em] text-[#2370F4] dark:text-[#60A5FA]">
             Kira Secret Skincare
           </p>
-          <h1 className="font-display text-3xl text-[#1C1917] dark:text-[#F5F1EB]">Something went wrong</h1>
-          <p className="text-sm text-[#57534E] dark:text-[#B5ABA0] leading-relaxed">
+          <h1 className="font-display text-3xl text-[#172337] dark:text-[#F8FAFC]">Something went wrong</h1>
+          <p className="text-sm text-[#526075] dark:text-[#94A3B8] leading-relaxed">
             {this.state.message || 'We encountered a temporary issue rendering this page.'}
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
@@ -49,7 +49,7 @@ export class ErrorBoundary extends React.Component<
               onClick={() => {
                 this.setState({ hasError: false, message: '' });
               }}
-              className="px-5 py-2.5 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] text-xs font-medium rounded-md hover:bg-[#332E2A] dark:hover:bg-[#E6DFD5]"
+              className="px-5 py-2.5 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium rounded-md hover:bg-[#22324F] dark:hover:bg-[#E2E8F0]"
             >
               Try Again
             </button>
@@ -60,7 +60,7 @@ export class ErrorBoundary extends React.Component<
                 this.setState({ hasError: false, message: '' });
                 window.dispatchEvent(new PopStateEvent('popstate'));
               }}
-              className="px-5 py-2.5 border border-[#E6DFD5] dark:border-[#322C26] text-[#1C1917] dark:text-[#F5F1EB] text-xs font-medium rounded-md hover:border-[#7C5C3E] dark:hover:border-[#C7A07A]"
+              className="px-5 py-2.5 border border-[#E2E8F0] dark:border-[#25344D] text-[#172337] dark:text-[#F8FAFC] text-xs font-medium rounded-md hover:border-[#2370F4] dark:hover:border-[#60A5FA]"
             >
               Return Home
             </button>
@@ -70,7 +70,7 @@ export class ErrorBoundary extends React.Component<
                 this.setState({ hasError: false, message: '' });
                 window.location.reload();
               }}
-              className="px-5 py-2.5 border border-[#E6DFD5] dark:border-[#322C26] text-[#57534E] dark:text-[#B5ABA0] text-xs font-medium rounded-md hover:text-[#1C1917] dark:hover:text-[#F5F1EB]"
+              className="px-5 py-2.5 border border-[#E2E8F0] dark:border-[#25344D] text-[#526075] dark:text-[#94A3B8] text-xs font-medium rounded-md hover:text-[#172337] dark:hover:text-[#F8FAFC]"
             >
               Reload Storefront
             </button>

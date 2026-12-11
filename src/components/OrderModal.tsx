@@ -4,7 +4,18 @@ import { useStore } from '../context/StoreContext';
 import { apiRequest } from '../lib/apiClient';
 import { cachedApiFetch } from '../lib/clientCache';
 import { formatMoney, formatOrderStatus } from '../lib/format';
-import type { OrderRecord, PaymentGatewayInfo, ShippingCalculationResult } from '../types/commerce';
+import type { OrderRecord, PaymentGatewayInfo, ShippingDestination } from '../types/commerce';
+import {
+  BankTransferDetailsCard,
+  matchGatewayForMethod,
+  setPendingNombaSession,
+} from './payment/OrderPaymentPanels';
+import {
+  OrderShippingSummary,
+  ShippingAddressForm,
+  ShippingMethodSelector,
+  ShippingRateSummary,
+} from './shipping';
 import { SmartImage } from './SmartImage';
 
 const CHECKOUT_DRAFT_KEY = 'kira_checkout_draft_v1';
@@ -38,17 +49,20 @@ export function OrderModal() {
     closeOrderModal,
     cart,
     cartSyncing,
+    shippingLoading,
+    shippingError,
+    shippingUnavailableReason,
     customer,
     updateCartQuantity,
-    selectShippingRate,
-    updateCartShippingAddress,
+    calculateShippingRates,
+    updateShippingAddress,
+    selectShippingMethod,
     applyCoupon,
     refreshCart,
     navigate,
     showToast,
     currency,
     formatPrice,
-    shippingConfig,
   } = useStore();
 
   const [gateways, setGateways] = useState<PaymentGatewayInfo[]>([]);
@@ -59,15 +73,19 @@ export function OrderModal() {
   const [lastName, setLastName] = useState(() => readCheckoutDraft().lastName || '');
   const [email, setEmail] = useState(() => readCheckoutDraft().email || '');
   const [phone, setPhone] = useState(() => readCheckoutDraft().phone || '');
-  const [address1, setAddress1] = useState(() => readCheckoutDraft().address1 || '');
-  const [address2, setAddress2] = useState(() => readCheckoutDraft().address2 || '');
-  const [city, setCity] = useState(() => readCheckoutDraft().city || '');
-  const [stateName, setStateName] = useState(() => readCheckoutDraft().stateName || '');
-  const [postcode, setPostcode] = useState(() => readCheckoutDraft().postcode || '');
-  const [country, setCountry] = useState(() => readCheckoutDraft().country || 'NG');
+  const [destination, setDestination] = useState<ShippingDestination>(() => {
+    const draft = readCheckoutDraft();
+    return {
+      address_1: draft.address1 || '',
+      address_2: draft.address2 || '',
+      city: draft.city || '',
+      state: draft.stateName || '',
+      postcode: draft.postcode || '',
+      country: draft.country || 'NG',
+    };
+  });
   const [customerNote, setCustomerNote] = useState(() => readCheckoutDraft().customerNote || '');
 
-  const [zoneEstimate, setZoneEstimate] = useState<ShippingCalculationResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [createdOrder, setCreatedOrder] = useState<OrderRecord | null>(null);
@@ -115,12 +133,27 @@ export function OrderModal() {
       setLastName((v) => v || customer.last_name || customer.billing.last_name);
       setEmail((v) => v || customer.email || customer.billing.email || '');
       setPhone((v) => v || customer.billing.phone || '');
-      setAddress1((v) => v || customer.billing.address_1 || '');
-      setCity((v) => v || customer.billing.city || '');
-      setStateName((v) => v || customer.billing.state || '');
-      setPostcode((v) => v || customer.billing.postcode || '');
+      setDestination((prev) => ({
+        address_1: prev.address_1 || customer.shipping?.address_1 || customer.billing.address_1 || '',
+        address_2: prev.address_2 || customer.shipping?.address_2 || customer.billing.address_2 || '',
+        city: prev.city || customer.shipping?.city || customer.billing.city || '',
+        state: prev.state || customer.shipping?.state || customer.billing.state || '',
+        postcode: prev.postcode || customer.shipping?.postcode || customer.billing.postcode || '',
+        country: prev.country || customer.shipping?.country || customer.billing.country || 'NG',
+      }));
     }
   }, [customer]);
+
+  // Hydrate shipping from WooCommerce cart session when modal opens
+  useEffect(() => {
+    if (!orderModalOpen || !cart.items.length || cart.needs_shipping === false) return;
+    if (cart.has_calculated_shipping) return;
+    if (destination.country && (destination.state || destination.city || destination.country !== 'NG')) {
+      void updateShippingAddress({ shipping: destination }).catch(() => null);
+    } else {
+      void calculateShippingRates();
+    }
+  }, [orderModalOpen, cart.items.length, cart.needs_shipping, cart.has_calculated_shipping]);
 
   // Persist non-sensitive delivery draft in browser memory so repeat orders open pre-filled
   useEffect(() => {
@@ -133,68 +166,71 @@ export function OrderModal() {
           lastName,
           email,
           phone,
-          address1,
-          address2,
-          city,
-          stateName,
-          postcode,
-          country,
+          address1: destination.address_1 || '',
+          address2: destination.address_2 || '',
+          city: destination.city || '',
+          stateName: destination.state || '',
+          postcode: destination.postcode || '',
+          country: destination.country || 'NG',
           customerNote,
         } satisfies CheckoutDraft)
       );
     } catch {
       // ignore storage errors
     }
-  }, [
-    orderModalOpen,
-    firstName,
-    lastName,
-    email,
-    phone,
-    address1,
-    address2,
-    city,
-    stateName,
-    postcode,
-    country,
-    customerNote,
-  ]);
-
-  useEffect(() => {
-    if (!orderModalOpen || !cart.items.length) return;
-    apiRequest<ShippingCalculationResult>('/api/shipping/calculate', {
-      method: 'POST',
-      body: {
-        country: country || 'NG',
-        state: stateName,
-        subtotalNgn: Number(cart.totals.subtotal || 0),
-      },
-    })
-      .then((res) => setZoneEstimate(res))
-      .catch(() => null);
-  }, [orderModalOpen, cart.items.length, cart.totals.subtotal, country, stateName]);
+  }, [orderModalOpen, firstName, lastName, email, phone, destination, customerNote]);
 
   if (!orderModalOpen) return null;
 
-  const syncShippingRates = async (nextCountry = country) => {
-    if (!stateName.trim() && !city.trim() && !postcode.trim()) return;
-    await updateCartShippingAddress({
-      country: nextCountry || 'NG',
-      state: stateName,
-      city,
-      postcode,
-      address_1: address1,
-    }).catch(() => null);
+  const needsShipping = cart.needs_shipping !== false;
+  const hasValidShipping =
+    !needsShipping ||
+    (Boolean(cart.has_calculated_shipping) &&
+      cart.shipping_rates.length > 0 &&
+      Boolean(cart.selected_shipping_rate));
+
+  const syncShippingDestination = async (next: ShippingDestination) => {
+    try {
+      await updateShippingAddress({
+        billing: {
+          first_name: firstName,
+          last_name: lastName,
+          email,
+          phone,
+          ...next,
+        },
+        shipping: {
+          first_name: firstName,
+          last_name: lastName,
+          ...next,
+        },
+      });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to calculate shipping rates');
+    }
   };
 
   const handleCheckoutSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setPaymentMessage(null);
+
+    if (needsShipping && !hasValidShipping) {
+      setError(
+        shippingUnavailableReason ||
+          'Please update your delivery address and select an available shipping method.'
+      );
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      const res = await apiRequest<{ order: OrderRecord }>('/api/checkout', {
+      const res = await apiRequest<{
+        order: OrderRecord;
+        receiptKey?: string;
+        nombaCheckoutLink?: string;
+      }>('/api/checkout', {
         method: 'POST',
         body: {
           billing: {
@@ -202,41 +238,40 @@ export function OrderModal() {
             last_name: lastName,
             email,
             phone,
-            address_1: address1,
-            address_2: address2,
-            city,
-            state: stateName,
-            postcode,
-            country,
+            address_1: destination.address_1 || '',
+            address_2: destination.address_2 || '',
+            city: destination.city || '',
+            state: destination.state || '',
+            postcode: destination.postcode || '',
+            country: destination.country || 'NG',
           },
           shipToDifferentAddress: false,
           customerNote,
           paymentMethod: selectedGateway,
+          selectedShippingRateId: cart.selected_shipping_rate || undefined,
         },
       });
 
-      setCreatedOrder(res.order);
       await refreshCart();
 
       if (selectedGateway.toLowerCase().includes('nomba')) {
-        try {
-          const nomba = await apiRequest<{ checkoutLink: string; orderReference: string }>(
-            '/api/payment/nomba/initiate',
-            {
-              method: 'POST',
-              body: { orderId: res.order.id, email },
-            }
-          );
-          window.location.assign(nomba.checkoutLink);
-          return;
-        } catch (payErr) {
-          setPaymentMessage(
-            payErr instanceof Error
-              ? payErr.message
-              : 'Payment gateway requires configuration before charging.'
-          );
+        const keyToken = res.receiptKey || res.order.order_key || '';
+        if (res.nombaCheckoutLink) {
+          setPendingNombaSession(res.order.id, {
+            checkoutLink: res.nombaCheckoutLink,
+            orderReference: `WOO-${res.order.id}`,
+            paymentSource: 'woocommerce-nomba-gateway',
+          });
         }
+        const params = new URLSearchParams();
+        if (keyToken) params.set('key', keyToken);
+        params.set('autoPay', '1');
+        closeOrderModal();
+        navigate(`/checkout/order-pay/${res.order.id}?${params.toString()}`);
+        return;
       }
+
+      setCreatedOrder(res.order);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to complete checkout.');
     } finally {
@@ -245,10 +280,10 @@ export function OrderModal() {
   };
 
   const inputClass =
-    'w-full bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-md px-3 py-2 text-sm text-[#1C1917] dark:text-[#F5F1EB] focus:outline-none focus:border-[#7C5C3E] dark:focus:border-[#C7A07A]';
+    'w-full bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-md px-3 py-2 text-sm text-[#172337] dark:text-[#F8FAFC] focus:outline-none focus:border-[#2370F4] dark:focus:border-[#60A5FA]';
 
   const matchedGateway = createdOrder
-    ? gateways.find((g) => g.id === createdOrder.payment_method)
+    ? matchGatewayForMethod(gateways, createdOrder.payment_method)
     : undefined;
 
   return (
@@ -256,22 +291,22 @@ export function OrderModal() {
       <div
         aria-hidden="true"
         onClick={closeOrderModal}
-        className="fixed inset-0 bg-[#1C1917]/55 dark:bg-black/75 backdrop-blur-xs"
+        className="fixed inset-0 bg-[#172337]/55 dark:bg-black/75 backdrop-blur-xs"
       />
 
       <div
         role="dialog"
         aria-modal="true"
         aria-label={createdOrder ? `Order #${createdOrder.number}` : 'Express Order Checkout'}
-        className="relative w-full max-w-5xl max-h-[92vh] bg-[#FAF8F5] dark:bg-[#12100E] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl shadow-2xl flex flex-col overflow-hidden"
+        className="relative w-full max-w-5xl max-h-[92vh] bg-[#FFFFFF] dark:bg-[#0B111D] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl shadow-2xl flex flex-col overflow-hidden"
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#E6DFD5] dark:border-[#322C26] flex items-center justify-between gap-4 bg-white/75 dark:bg-[#1B1815]">
+        <div className="px-5 py-4 border-b border-[#E2E8F0] dark:border-[#25344D] flex items-center justify-between gap-4 bg-white/75 dark:bg-[#131C2E]">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.16em] text-[#7C5C3E] dark:text-[#C7A07A]">
+            <p className="text-[11px] uppercase tracking-[0.16em] text-[#2370F4] dark:text-[#60A5FA]">
               {createdOrder ? 'Order Confirmation' : 'Express Order Checkout'}
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl text-[#1C1917] dark:text-[#F5F1EB]">
+            <h2 className="font-display text-2xl sm:text-3xl text-[#172337] dark:text-[#F8FAFC]">
               {createdOrder ? `Order #${createdOrder.number}` : 'Complete Your Order'}
             </h2>
           </div>
@@ -281,7 +316,7 @@ export function OrderModal() {
               <button
                 type="button"
                 onClick={() => navigate('/checkout')}
-                className="hidden sm:inline-block text-xs underline text-[#57534E] dark:text-[#B5ABA0] hover:text-[#1C1917] dark:hover:text-[#F5F1EB]"
+                className="hidden sm:inline-block text-xs underline text-[#526075] dark:text-[#94A3B8] hover:text-[#172337] dark:hover:text-[#F8FAFC]"
               >
                 Full checkout page
               </button>
@@ -290,7 +325,7 @@ export function OrderModal() {
               type="button"
               onClick={closeOrderModal}
               aria-label="Close order modal"
-              className="p-2 text-[#57534E] dark:text-[#B5ABA0] hover:text-[#1C1917] dark:hover:text-[#F5F1EB] rounded-md"
+              className="p-2 text-[#526075] dark:text-[#94A3B8] hover:text-[#172337] dark:hover:text-[#F8FAFC] rounded-md"
             >
               <X className="w-5 h-5" />
             </button>
@@ -301,84 +336,32 @@ export function OrderModal() {
         <div className="flex-1 overflow-y-auto p-5 sm:p-7">
           {createdOrder ? (
             <div className="max-w-2xl mx-auto space-y-6">
-              <div className="flex items-center justify-between gap-4 border-b border-[#E6DFD5] dark:border-[#322C26] pb-4">
+              <div className="flex items-center justify-between gap-4 border-b border-[#E2E8F0] dark:border-[#25344D] pb-4">
                 <div className="flex items-center gap-2.5 text-[#166534] dark:text-[#86EFAC]">
                   <CheckCircle2 className="w-5 h-5 shrink-0" />
                   <span className="text-sm font-medium">Your order has been placed successfully.</span>
                 </div>
-                <span className="text-xs font-medium text-[#7C5C3E] dark:text-[#C7A07A]">
+                <span className="text-xs font-medium text-[#2370F4] dark:text-[#60A5FA]">
                   {formatOrderStatus(createdOrder.status)}
                 </span>
               </div>
 
               {matchedGateway && (
-                <div className="bg-[#F3EFE9]/70 dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] rounded-lg p-5 text-xs text-[#1C1917] dark:text-[#F5F1EB] space-y-3">
-                  <div>
-                    <p className="font-semibold text-sm">Payment Method: {matchedGateway.title}</p>
-                    {(matchedGateway.instructions || matchedGateway.description) && (
-                      <p className="text-[#57534E] dark:text-[#B5ABA0] mt-1">
-                        {matchedGateway.instructions || matchedGateway.description}
-                      </p>
-                    )}
-                  </div>
-
-                  {matchedGateway.bankAccounts && matchedGateway.bankAccounts.length > 0 && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#E6DFD5] dark:border-[#322C26]">
-                      {matchedGateway.bankAccounts.map((acct) => (
-                        <div
-                          key={acct.id}
-                          className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-md p-3 space-y-1"
-                        >
-                          <p className="font-semibold">
-                            {acct.bankName} ({acct.currency})
-                          </p>
-                          <p className="text-[#57534E] dark:text-[#B5ABA0]">{acct.accountName}</p>
-                          <div className="flex items-center justify-between gap-2 pt-1">
-                            <span className="font-mono font-semibold text-sm tabular-nums">
-                              {acct.accountNumber}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                navigator.clipboard?.writeText(acct.accountNumber).catch(() => null);
-                                showToast('Account number copied');
-                              }}
-                              className="underline text-[#7C5C3E] dark:text-[#C7A07A]"
-                            >
-                              Copy
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {matchedGateway.remittanceDetails && (
-                    <div className="space-y-1 pt-2 border-t border-[#E6DFD5] dark:border-[#322C26]">
-                      <p className="font-semibold uppercase tracking-wider text-[11px] text-[#7C5C3E] dark:text-[#C7A07A]">
-                        Western Union Receiver
-                      </p>
-                      <p>
-                        Receiver: <strong>{matchedGateway.remittanceDetails.receiverName}</strong> (
-                        {matchedGateway.remittanceDetails.receiverCity},{' '}
-                        {matchedGateway.remittanceDetails.receiverCountry})
-                      </p>
-                      {matchedGateway.remittanceDetails.mtcnInstruction && (
-                        <p className="text-[#57534E] dark:text-[#B5ABA0]">
-                          {matchedGateway.remittanceDetails.mtcnInstruction}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
+                <BankTransferDetailsCard
+                  order={createdOrder}
+                  gateway={matchedGateway}
+                  onCopy={showToast}
+                />
               )}
 
               {paymentMessage && (
-                <div className="bg-[#F3EFE9] dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] rounded-lg p-4 text-xs flex gap-3">
-                  <AlertCircle className="w-4 h-4 text-[#7C5C3E] dark:text-[#C7A07A] shrink-0 mt-0.5" />
-                  <p className="text-[#57534E] dark:text-[#B5ABA0]">{paymentMessage}</p>
+                <div className="bg-[#F4F7FC] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg p-4 text-xs flex gap-3">
+                  <AlertCircle className="w-4 h-4 text-[#2370F4] dark:text-[#60A5FA] shrink-0 mt-0.5" />
+                  <p className="text-[#526075] dark:text-[#94A3B8]">{paymentMessage}</p>
                 </div>
               )}
+
+              <OrderShippingSummary order={createdOrder} />
 
               <div className="space-y-2 text-sm">
                 {createdOrder.line_items.map((item) => (
@@ -391,7 +374,7 @@ export function OrderModal() {
                     </span>
                   </div>
                 ))}
-                <div className="pt-3 border-t border-[#E6DFD5] dark:border-[#322C26] flex justify-between font-semibold text-base">
+                <div className="pt-3 border-t border-[#E2E8F0] dark:border-[#25344D] flex justify-between font-semibold text-base">
                   <span>Order Total</span>
                   <span className="tabular-nums">
                     {formatMoney(createdOrder.total, createdOrder.currency_symbol, createdOrder.currency)}
@@ -403,14 +386,14 @@ export function OrderModal() {
                 <button
                   type="button"
                   onClick={closeOrderModal}
-                  className="px-6 py-3 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] text-sm font-medium rounded-md"
+                  className="px-6 py-3 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-sm font-medium rounded-md"
                 >
                   Continue Shopping
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate(customer ? '/my-account/orders' : '/track-order')}
-                  className="px-6 py-3 border border-[#E6DFD5] dark:border-[#322C26] text-sm font-medium rounded-md"
+                  className="px-6 py-3 border border-[#E2E8F0] dark:border-[#25344D] text-sm font-medium rounded-md"
                 >
                   Track Order Status
                 </button>
@@ -418,13 +401,13 @@ export function OrderModal() {
             </div>
           ) : cart.items.length === 0 ? (
             <div className="py-12 text-center space-y-4">
-              <p className="font-display text-2xl text-[#1C1917] dark:text-[#F5F1EB]">
+              <p className="font-display text-2xl text-[#172337] dark:text-[#F8FAFC]">
                 Your shopping bag is empty
               </p>
               <button
                 type="button"
                 onClick={closeOrderModal}
-                className="px-6 py-3 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] text-sm rounded-md"
+                className="px-6 py-3 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-sm rounded-md"
               >
                 Browse Products
               </button>
@@ -434,18 +417,21 @@ export function OrderModal() {
               {/* Left Form */}
               <div className="lg:col-span-7 space-y-6">
                 {error && (
-                  <div className="bg-[#FEF2F2] dark:bg-[#451A1A] border border-[#FECACA] dark:border-[#7F1D1D] text-[#991B1B] dark:text-[#FCA5A5] text-xs p-3.5 rounded-md">
+                  <div
+                    role="alert"
+                    className="bg-[#FEF2F2] dark:bg-[#451A1A] border border-[#FECACA] dark:border-[#7F1D1D] text-[#991B1B] dark:text-[#FCA5A5] text-xs p-3.5 rounded-md"
+                  >
                     {error}
                   </div>
                 )}
 
                 <section className="space-y-3.5">
-                  <h3 className="font-display text-xl text-[#1C1917] dark:text-[#F5F1EB]">
+                  <h3 className="font-display text-xl text-[#172337] dark:text-[#F8FAFC]">
                     Contact &amp; Delivery Details
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                      <label className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1">
+                      <label className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1">
                         First Name *
                       </label>
                       <input
@@ -457,7 +443,7 @@ export function OrderModal() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1">
+                      <label className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1">
                         Last Name *
                       </label>
                       <input
@@ -469,7 +455,7 @@ export function OrderModal() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1">
+                      <label className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1">
                         Email Address *
                       </label>
                       <input
@@ -481,7 +467,7 @@ export function OrderModal() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1">
+                      <label className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1">
                         Phone Number *
                       </label>
                       <input
@@ -494,89 +480,19 @@ export function OrderModal() {
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1">
-                      Street Address *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={address1}
-                      onChange={(e) => setAddress1(e.target.value)}
-                      className={inputClass}
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                    <div>
-                      <label className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1">
-                        City *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={city}
-                        onChange={(e) => setCity(e.target.value)}
-                        onBlur={() => void syncShippingRates()}
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1">
-                        State / Region *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={stateName}
-                        onChange={(e) => setStateName(e.target.value)}
-                        onBlur={() => void syncShippingRates()}
-                        placeholder="e.g. Lagos, Abuja"
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1">
-                        Postal / ZIP
-                      </label>
-                      <input
-                        type="text"
-                        value={postcode}
-                        onChange={(e) => setPostcode(e.target.value)}
-                        onBlur={() => void syncShippingRates()}
-                        placeholder="e.g. 101233"
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1">
-                        Country
-                      </label>
-                      <select
-                        aria-label="Order country"
-                        value={country}
-                        onChange={(e) => {
-                          const next = e.target.value;
-                          setCountry(next);
-                          void syncShippingRates(next);
-                        }}
-                        className={inputClass}
-                      >
-                        <option value="NG">Nigeria</option>
-                        <option value="GB">United Kingdom</option>
-                        <option value="US">United States</option>
-                        <option value="CA">Canada</option>
-                        <option value="CM">Cameroon</option>
-                        <option value="GH">Ghana</option>
-                        <option value="FR">France</option>
-                        <option value="DE">Germany</option>
-                        <option value="AE">United Arab Emirates</option>
-                      </select>
-                    </div>
-                  </div>
+                  <ShippingAddressForm
+                    embeddedInForm
+                    requireStreet
+                    idPrefix="modal-shipping"
+                    value={destination}
+                    onChange={setDestination}
+                    onSubmit={(next) => void syncShippingDestination(next)}
+                    loading={shippingLoading}
+                    submitLabel="Update Delivery Address"
+                  />
 
                   <div>
-                    <label className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1">
+                    <label className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1">
                       Delivery Notes (Optional)
                     </label>
                     <input
@@ -589,8 +505,8 @@ export function OrderModal() {
                   </div>
                 </section>
 
-                <section className="space-y-3 pt-4 border-t border-[#E6DFD5] dark:border-[#322C26]">
-                  <h3 className="font-display text-xl text-[#1C1917] dark:text-[#F5F1EB]">
+                <section className="space-y-3 pt-4 border-t border-[#E2E8F0] dark:border-[#25344D]">
+                  <h3 className="font-display text-xl text-[#172337] dark:text-[#F8FAFC]">
                     Payment Method
                   </h3>
                   <div className="space-y-2.5">
@@ -599,8 +515,8 @@ export function OrderModal() {
                         key={gw.id}
                         className={`block border rounded-lg p-3.5 cursor-pointer transition-colors ${
                           selectedGateway === gw.id
-                            ? 'border-[#1C1917] dark:border-[#F5F1EB] bg-white dark:bg-[#221E1A]'
-                            : 'border-[#E6DFD5] dark:border-[#322C26] bg-[#F3EFE9]/40 dark:bg-[#1B1815]'
+                            ? 'border-[#172337] dark:border-[#F8FAFC] bg-white dark:bg-[#172337]'
+                            : 'border-[#E2E8F0] dark:border-[#25344D] bg-[#F4F7FC]/40 dark:bg-[#131C2E]'
                         }`}
                       >
                         <div className="flex items-start gap-3">
@@ -610,20 +526,20 @@ export function OrderModal() {
                             value={gw.id}
                             checked={selectedGateway === gw.id}
                             onChange={() => setSelectedGateway(gw.id)}
-                            className="mt-1 accent-[#1C1917] dark:accent-[#C7A07A]"
+                            className="mt-1 accent-[#172337] dark:accent-[#60A5FA]"
                           />
                           <div className="space-y-0.5 flex-1">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-sm font-medium text-[#1C1917] dark:text-[#F5F1EB]">
+                              <span className="text-sm font-medium text-[#172337] dark:text-[#F8FAFC]">
                                 {gw.title}
                               </span>
                               {gw.supportedCurrencies && gw.supportedCurrencies.length > 0 && (
-                                <span className="text-[11px] text-[#57534E] dark:text-[#B5ABA0]">
+                                <span className="text-[11px] text-[#526075] dark:text-[#94A3B8]">
                                   {gw.supportedCurrencies.join(' · ')}
                                 </span>
                               )}
                             </div>
-                            <span className="text-xs text-[#57534E] dark:text-[#B5ABA0] block">
+                            <span className="text-xs text-[#526075] dark:text-[#94A3B8] block">
                               {gw.description}
                             </span>
                           </div>
@@ -635,27 +551,27 @@ export function OrderModal() {
               </div>
 
               {/* Right Bag & Summary */}
-              <aside className="lg:col-span-5 bg-[#F3EFE9]/70 dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-5 space-y-4 h-fit">
+              <aside className="lg:col-span-5 bg-[#F4F7FC]/70 dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-5 space-y-4 h-fit">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-display text-xl text-[#1C1917] dark:text-[#F5F1EB]">
+                  <h3 className="font-display text-xl text-[#172337] dark:text-[#F8FAFC]">
                     Your Bag ({cart.item_count})
                   </h3>
                   {cartSyncing && (
-                    <span className="text-[11px] text-[#7C5C3E] dark:text-[#C7A07A]">Syncing...</span>
+                    <span className="text-[11px] text-[#2370F4] dark:text-[#60A5FA]">Syncing...</span>
                   )}
                 </div>
 
-                <ul className="divide-y divide-[#E6DFD5] dark:divide-[#322C26] max-h-56 overflow-y-auto pr-1">
+                <ul className="divide-y divide-[#E2E8F0] dark:divide-[#25344D] max-h-48 overflow-y-auto pr-1">
                   {cart.items.map((item) => (
                     <li key={item.key} className="py-2.5 flex items-center gap-3 text-xs">
-                      <div className="w-12 h-12 rounded-md overflow-hidden bg-white dark:bg-[#221E1A] shrink-0">
+                      <div className="w-12 h-12 rounded-md overflow-hidden bg-white dark:bg-[#172337] shrink-0">
                         <SmartImage src={item.image} alt={item.name} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="font-medium text-[#1C1917] dark:text-[#F5F1EB] line-clamp-1">
+                        <p className="font-medium text-[#172337] dark:text-[#F8FAFC] line-clamp-1">
                           {item.name}
                         </p>
-                        <div className="mt-1 inline-flex items-center gap-1.5 border border-[#E6DFD5] dark:border-[#322C26] bg-white dark:bg-[#221E1A] rounded">
+                        <div className="mt-1 inline-flex items-center gap-1.5 border border-[#E2E8F0] dark:border-[#25344D] bg-white dark:bg-[#172337] rounded">
                           <button
                             type="button"
                             onClick={() => void updateCartQuantity(item.key, item.quantity - 1)}
@@ -683,7 +599,7 @@ export function OrderModal() {
                           type="button"
                           onClick={() => void updateCartQuantity(item.key, 0)}
                           aria-label={`Remove ${item.name}`}
-                          className="text-[#57534E] dark:text-[#B5ABA0] hover:text-[#991B1B]"
+                          className="text-[#526075] dark:text-[#94A3B8] hover:text-[#991B1B]"
                         >
                           <Trash2 className="w-3.5 h-3.5 ml-auto" />
                         </button>
@@ -698,7 +614,7 @@ export function OrderModal() {
                     value={couponCode}
                     onChange={(e) => setCouponCode(e.target.value)}
                     placeholder="Coupon code"
-                    className="flex-1 bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-md px-3 py-1.5 text-xs text-[#1C1917] dark:text-[#F5F1EB]"
+                    className="flex-1 bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-md px-3 py-1.5 text-xs text-[#172337] dark:text-[#F8FAFC]"
                   />
                   <button
                     type="button"
@@ -711,72 +627,35 @@ export function OrderModal() {
                         showToast(err instanceof Error ? err.message : 'Invalid coupon');
                       }
                     }}
-                    className="px-3.5 py-1.5 border border-[#1C1917] dark:border-[#F5F1EB] text-xs font-medium rounded-md"
+                    className="px-3.5 py-1.5 border border-[#172337] dark:border-[#F8FAFC] text-xs font-medium rounded-md"
                   >
                     Apply
                   </button>
                 </div>
 
-                {cart.shipping_rates.length > 0 ? (
-                  <div className="space-y-1.5 pt-2 border-t border-[#E6DFD5] dark:border-[#322C26]">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="uppercase tracking-wide text-[#57534E] dark:text-[#B5ABA0] font-medium">
-                        Shipping Method
-                      </span>
-                      {zoneEstimate && (
-                        <span className="text-[#7C5C3E] dark:text-[#C7A07A]">
-                          {zoneEstimate.zoneName}
-                        </span>
-                      )}
-                    </div>
-                    {cart.shipping_rates.map((rate) => (
-                      <label key={rate.rate_id} className="flex justify-between text-xs cursor-pointer">
-                        <span className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name="modal-shipping"
-                            checked={rate.selected}
-                            onChange={() => void selectShippingRate(rate.rate_id)}
-                            className="accent-[#1C1917] dark:accent-[#C7A07A]"
-                          />
-                          <span>{rate.name}</span>
-                        </span>
-                        <span className="tabular-nums font-medium">
-                          {Number(rate.price) === 0
-                            ? 'Free'
-                            : formatPrice(rate.price, cart.currency.code)}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                ) : zoneEstimate ? (
-                  <div className="pt-2 border-t border-[#E6DFD5] dark:border-[#322C26] text-xs text-[#57534E] dark:text-[#B5ABA0]">
-                    Zone: <strong className="text-[#1C1917] dark:text-[#F5F1EB]">{zoneEstimate.zoneName}</strong>{' '}
-                    · {shippingConfig?.rules.estimatedDispatchWindow || zoneEstimate.estimatedDispatchWindow}
-                  </div>
-                ) : null}
-
-                <div className="space-y-1.5 pt-3 border-t border-[#E6DFD5] dark:border-[#322C26] text-xs">
-                  <div className="flex justify-between text-[#57534E] dark:text-[#B5ABA0]">
-                    <span>Subtotal</span>
-                    <span className="tabular-nums">{formatPrice(cart.totals.subtotal, cart.currency.code)}</span>
-                  </div>
-                  <div className="flex justify-between text-[#57534E] dark:text-[#B5ABA0]">
-                    <span>Shipping</span>
-                    <span className="tabular-nums">{formatPrice(cart.totals.shipping_total, cart.currency.code)}</span>
-                  </div>
-                  <div className="flex justify-between font-semibold text-sm text-[#1C1917] dark:text-[#F5F1EB] pt-2 border-t border-[#E6DFD5] dark:border-[#322C26]">
-                    <span>Total</span>
-                    <span className="tabular-nums">{formatPrice(cart.totals.total, cart.currency.code)}</span>
-                  </div>
+                <div className="space-y-2 pt-2 border-t border-[#E2E8F0] dark:border-[#25344D]">
+                  <p className="text-[11px] uppercase tracking-wide text-[#526075] dark:text-[#94A3B8] font-medium">
+                    Shipping Method
+                  </p>
+                  <ShippingMethodSelector
+                    cart={cart}
+                    loading={shippingLoading}
+                    error={shippingError}
+                    unavailableReason={shippingUnavailableReason}
+                    inputNamePrefix="modal-shipping-method"
+                    onSelect={(rateId, packageId) => void selectShippingMethod(rateId, packageId)}
+                    onRetry={() => void syncShippingDestination(destination)}
+                  />
                 </div>
 
+                <ShippingRateSummary cart={cart} shippingLoading={shippingLoading} />
+
                 {currency.code !== cart.currency.code && (
-                  <div className="flex items-start gap-2 bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-md p-2.5 text-[11px] text-[#57534E] dark:text-[#B5ABA0]">
-                    <Info className="w-3.5 h-3.5 text-[#7C5C3E] dark:text-[#C7A07A] shrink-0 mt-0.5" />
+                  <div className="flex items-start gap-2 bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-md p-2.5 text-[11px] text-[#526075] dark:text-[#94A3B8]">
+                    <Info className="w-3.5 h-3.5 text-[#2370F4] dark:text-[#60A5FA] shrink-0 mt-0.5" />
                     <span>
                       Displayed in {currency.code}. Settles in{' '}
-                      <strong className="tabular-nums text-[#1C1917] dark:text-[#F5F1EB]">
+                      <strong className="tabular-nums text-[#172337] dark:text-[#F8FAFC]">
                         {formatMoney(cart.totals.total, cart.currency.symbol, cart.currency.code)}
                       </strong>
                       .
@@ -784,10 +663,16 @@ export function OrderModal() {
                   </div>
                 )}
 
+                {needsShipping && !hasValidShipping && !shippingLoading && (
+                  <p className="text-[11px] text-[#2370F4] dark:text-[#60A5FA]">
+                    Update your delivery address and select a shipping method to place order.
+                  </p>
+                )}
+
                 <button
                   type="submit"
-                  disabled={submitting || cartSyncing}
-                  className="w-full py-3 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] text-sm font-medium rounded-md hover:bg-[#332E2A] dark:hover:bg-[#E6DFD5] transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+                  disabled={submitting || cartSyncing || shippingLoading || (needsShipping && !hasValidShipping)}
+                  className="w-full py-3 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-sm font-medium rounded-md hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Lock className="w-4 h-4" />
                   <span>{submitting ? 'Placing Order...' : 'Place Order'}</span>

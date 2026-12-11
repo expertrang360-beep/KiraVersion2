@@ -122,13 +122,13 @@ export function AdminShippingTab({
   };
 
   const inputClass =
-    'w-full bg-white dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] rounded-md px-3 py-2 text-sm text-[#1C1917] dark:text-[#F5F1EB] placeholder:text-[#8A7F74] dark:placeholder:text-[#8E8479] focus:outline-none focus:border-[#7C5C3E] dark:focus:border-[#C7A07A]';
+    'w-full bg-white dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-md px-3 py-2 text-sm text-[#172337] dark:text-[#F8FAFC] placeholder:text-[#8A7F74] dark:placeholder:text-[#8E8479] focus:outline-none focus:border-[#2370F4] dark:focus:border-[#60A5FA]';
 
   if (!draft) {
     return (
       <div className="space-y-4 animate-pulse">
-        <div className="h-36 bg-[#F3EFE9] dark:bg-[#1B1815] rounded-xl" />
-        <div className="h-48 bg-[#F3EFE9] dark:bg-[#1B1815] rounded-xl" />
+        <div className="h-36 bg-[#F4F7FC] dark:bg-[#131C2E] rounded-xl" />
+        <div className="h-48 bg-[#F4F7FC] dark:bg-[#131C2E] rounded-xl" />
       </div>
     );
   }
@@ -136,7 +136,7 @@ export function AdminShippingTab({
   return (
     <form onSubmit={handleSave} className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-[#57534E] dark:text-[#B5ABA0] tabular-nums">
+        <p className="text-xs text-[#526075] dark:text-[#94A3B8] tabular-nums">
           {draft.zones.length} regional zones active · Last updated {new Date(draft.updatedAt).toLocaleString()}
         </p>
         <div className="flex flex-wrap items-center gap-2">
@@ -144,7 +144,7 @@ export function AdminShippingTab({
             type="button"
             onClick={handleImportWoo}
             disabled={importing}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#7C5C3E] dark:border-[#C7A07A] bg-[#F3EFE9] dark:bg-[#1B1815] rounded-md text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB] hover:bg-[#E6DFD5] dark:hover:bg-[#2A241E] transition-colors disabled:opacity-60 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#2370F4] dark:border-[#60A5FA] bg-[#F4F7FC] dark:bg-[#131C2E] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:bg-[#E2E8F0] dark:hover:bg-[#2A241E] transition-colors disabled:opacity-60 whitespace-nowrap shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${importing ? 'animate-spin' : ''}`} />
             <span>{importing ? 'Importing WooCommerce...' : 'Import from WooCommerce'}</span>
@@ -153,7 +153,7 @@ export function AdminShippingTab({
             type="button"
             onClick={handleReset}
             disabled={resetting}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#E6DFD5] dark:border-[#322C26] bg-white dark:bg-[#221E1A] rounded-md text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB] hover:border-[#7C5C3E] dark:hover:border-[#C7A07A] disabled:opacity-60 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#E2E8F0] dark:border-[#25344D] bg-white dark:bg-[#172337] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA] disabled:opacity-60 whitespace-nowrap shrink-0"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>{resetting ? 'Resetting...' : 'Reset Defaults'}</span>
@@ -162,12 +162,12 @@ export function AdminShippingTab({
       </div>
 
       {importSummary && (
-        <div className="bg-[#F3EFE9] dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] rounded-lg px-4 py-3 text-xs text-[#1C1917] dark:text-[#F5F1EB] flex items-center justify-between gap-3">
+        <div className="bg-[#F4F7FC] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg px-4 py-3 text-xs text-[#172337] dark:text-[#F8FAFC] flex items-center justify-between gap-3">
           <span>{importSummary}</span>
           <button
             type="button"
             onClick={() => setImportSummary(null)}
-            className="underline text-[#7C5C3E] dark:text-[#C7A07A] shrink-0"
+            className="underline text-[#2370F4] dark:text-[#60A5FA] shrink-0"
           >
             Dismiss
           </button>
@@ -175,12 +175,12 @@ export function AdminShippingTab({
       )}
 
       {/* Global Shipping Rules */}
-      <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E6DFD5] dark:border-[#322C26] pb-4">
-          <h3 className="font-display text-xl text-[#1C1917] dark:text-[#F5F1EB]">
+      <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E8F0] dark:border-[#25344D] pb-4">
+          <h3 className="font-display text-xl text-[#172337] dark:text-[#F8FAFC]">
             Global Dispatch &amp; Threshold Rules
           </h3>
-          <label className="inline-flex items-center gap-2 text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB] cursor-pointer">
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-[#172337] dark:text-[#F8FAFC] cursor-pointer">
             <input
               type="checkbox"
               checked={draft.rules.freeShippingEnabled}
@@ -190,7 +190,7 @@ export function AdminShippingTab({
                   rules: { ...draft.rules, freeShippingEnabled: e.target.checked },
                 })
               }
-              className="accent-[#7C5C3E]"
+              className="accent-[#2370F4]"
             />
             <span>Enable Free Shipping Threshold</span>
           </label>
@@ -199,10 +199,10 @@ export function AdminShippingTab({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <div className="flex justify-between text-xs mb-1">
-              <label htmlFor="adm-ship-threshold" className="font-medium text-[#57534E] dark:text-[#B5ABA0]">
+              <label htmlFor="adm-ship-threshold" className="font-medium text-[#526075] dark:text-[#94A3B8]">
                 Free Threshold (NGN)
               </label>
-              <span className="text-[#7C5C3E] dark:text-[#C7A07A] tabular-nums">
+              <span className="text-[#2370F4] dark:text-[#60A5FA] tabular-nums">
                 {formatMoney(draft.rules.freeShippingThresholdNgn, '₦', 'NGN')}
                 {currency.code !== 'NGN' ? ` ≈ ${formatPrice(draft.rules.freeShippingThresholdNgn, 'NGN')}` : ''}
               </span>
@@ -227,7 +227,7 @@ export function AdminShippingTab({
           </div>
 
           <div>
-            <label htmlFor="adm-ship-handling" className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1">
+            <label htmlFor="adm-ship-handling" className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1">
               Handling Fee (NGN)
             </label>
             <input
@@ -250,7 +250,7 @@ export function AdminShippingTab({
           </div>
 
           <div>
-            <label htmlFor="adm-ship-dispatch" className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1">
+            <label htmlFor="adm-ship-dispatch" className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1">
               Dispatch Window
             </label>
             <input
@@ -270,7 +270,7 @@ export function AdminShippingTab({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label htmlFor="adm-ship-packaging" className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1">
+            <label htmlFor="adm-ship-packaging" className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1">
               Packaging Note
             </label>
             <input
@@ -287,7 +287,7 @@ export function AdminShippingTab({
             />
           </div>
           <div>
-            <label htmlFor="adm-ship-intl" className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1">
+            <label htmlFor="adm-ship-intl" className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1">
               International Notice
             </label>
             <input
@@ -311,11 +311,11 @@ export function AdminShippingTab({
         {draft.zones.map((zone) => (
           <div
             key={zone.id}
-            className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-5 space-y-3"
+            className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-5 space-y-3"
           >
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E6DFD5] dark:border-[#322C26] pb-3">
-              <h4 className="font-display text-lg text-[#1C1917] dark:text-[#F5F1EB]">{zone.name}</h4>
-              <p className="text-xs text-[#57534E] dark:text-[#B5ABA0]">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E2E8F0] dark:border-[#25344D] pb-3">
+              <h4 className="font-display text-lg text-[#172337] dark:text-[#F8FAFC]">{zone.name}</h4>
+              <p className="text-xs text-[#526075] dark:text-[#94A3B8]">
                 {zone.countries.join(', ')}
                 {zone.states.length > 0 ? ` · ${zone.states.slice(0, 6).join(', ')}${zone.states.length > 6 ? '…' : ''}` : ' · All states/regions'}
               </p>
@@ -325,17 +325,17 @@ export function AdminShippingTab({
               {zone.methods.map((method) => (
                 <div
                   key={method.id}
-                  className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center p-3 rounded-lg bg-[#FAF8F5] dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26]"
+                  className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center p-3 rounded-lg bg-[#FFFFFF] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D]"
                 >
                   <div className="md:col-span-4 space-y-1">
-                    <label className="inline-flex items-center gap-2 text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB] cursor-pointer">
+                    <label className="inline-flex items-center gap-2 text-xs font-medium text-[#172337] dark:text-[#F8FAFC] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={method.enabled}
                         onChange={(e) =>
                           updateZoneMethod(zone.id, method.id, { enabled: e.target.checked })
                         }
-                        className="accent-[#7C5C3E]"
+                        className="accent-[#2370F4]"
                       />
                       <span>Enabled</span>
                     </label>
@@ -350,7 +350,7 @@ export function AdminShippingTab({
                     />
                   </div>
                   <div className="md:col-span-3">
-                    <span className="block text-[11px] text-[#57534E] dark:text-[#B5ABA0] mb-1">
+                    <span className="block text-[11px] text-[#526075] dark:text-[#94A3B8] mb-1">
                       Delivery ETA
                     </span>
                     <input
@@ -363,7 +363,7 @@ export function AdminShippingTab({
                     />
                   </div>
                   <div className="md:col-span-3">
-                    <span className="block text-[11px] text-[#57534E] dark:text-[#B5ABA0] mb-1">
+                    <span className="block text-[11px] text-[#526075] dark:text-[#94A3B8] mb-1">
                       Base Rate (NGN)
                     </span>
                     <input
@@ -380,7 +380,7 @@ export function AdminShippingTab({
                     />
                   </div>
                   <div className="md:col-span-2 flex items-center md:justify-end pt-2 md:pt-4">
-                    <label className="inline-flex items-center gap-2 text-xs text-[#57534E] dark:text-[#B5ABA0] cursor-pointer">
+                    <label className="inline-flex items-center gap-2 text-xs text-[#526075] dark:text-[#94A3B8] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={method.freeAboveThreshold}
@@ -389,7 +389,7 @@ export function AdminShippingTab({
                             freeAboveThreshold: e.target.checked,
                           })
                         }
-                        className="accent-[#7C5C3E]"
+                        className="accent-[#2370F4]"
                       />
                       <span>Free at threshold</span>
                     </label>
@@ -405,7 +405,7 @@ export function AdminShippingTab({
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] text-xs font-medium rounded-md hover:bg-[#332E2A] dark:hover:bg-[#E6DFD5] transition-colors disabled:opacity-60 whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium rounded-md hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] transition-colors disabled:opacity-60 whitespace-nowrap shrink-0"
         >
           <Check className="w-4 h-4" />
           <span>{saving ? 'Saving Shipping...' : 'Save Shipping Configuration'}</span>

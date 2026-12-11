@@ -49,13 +49,20 @@ export function ProductCard({ product }: ProductCardProps) {
     }
   };
 
+  const regularNum = Number(product.regular_price);
+  const currentNum = Number(product.price);
+  const discountPercent =
+    product.on_sale && regularNum > 0 && currentNum > 0 && regularNum > currentNum
+      ? Math.round(((regularNum - currentNum) / regularNum) * 100)
+      : null;
+
   return (
     <article
       onMouseEnter={handlePrefetch}
       onFocus={handlePrefetch}
       className="group flex flex-col min-w-0"
     >
-      <div className="relative aspect-[4/3] w-full bg-[#F3EFE9] dark:bg-[#1B1815] overflow-hidden rounded-lg">
+      <div className="relative aspect-[4/3] w-full bg-[#F4F7FC] dark:bg-[#131C2E] overflow-hidden rounded-lg">
         <a
           href={`/product/${product.slug}`}
           onClick={handleOpenProduct}
@@ -68,6 +75,16 @@ export function ProductCard({ product }: ProductCardProps) {
           />
         </a>
 
+        {discountPercent !== null ? (
+          <div className="absolute top-2 left-2 sm:top-3 sm:left-3 bg-[#EF4444] text-white text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded shadow-xs tracking-wider uppercase tabular-nums">
+            {discountPercent}% OFF
+          </div>
+        ) : product.on_sale ? (
+          <div className="absolute top-2 left-2 sm:top-3 sm:left-3 bg-[#EF4444] text-white text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded shadow-xs tracking-wider uppercase">
+            SALE
+          </div>
+        ) : null}
+
         <div className="absolute top-2 right-2 sm:top-3 sm:right-3 flex items-center gap-1 sm:gap-1.5">
           <button
             type="button"
@@ -75,8 +92,8 @@ export function ProductCard({ product }: ProductCardProps) {
             aria-label={isCompared ? `Remove ${product.name} from comparison` : `Compare ${product.name}`}
             className={`w-8 h-8 sm:w-9 sm:h-9 rounded-md flex items-center justify-center transition-colors ${
               isCompared
-                ? 'bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E]'
-                : 'bg-[#FAF8F5]/90 dark:bg-[#12100E]/85 text-[#1C1917] dark:text-[#F5F1EB] hover:bg-white dark:hover:bg-[#221E1A]'
+                ? 'bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D]'
+                : 'bg-[#FFFFFF]/90 dark:bg-[#0B111D]/85 text-[#172337] dark:text-[#F8FAFC] hover:bg-white dark:hover:bg-[#172337]'
             }`}
           >
             <Scale className="w-3.5 h-3.5 sm:w-4 sm:h-4" strokeWidth={1.6} />
@@ -87,8 +104,8 @@ export function ProductCard({ product }: ProductCardProps) {
             aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
             className={`w-8 h-8 sm:w-9 sm:h-9 rounded-md flex items-center justify-center transition-colors ${
               isWishlisted
-                ? 'bg-[#7C5C3E] dark:bg-[#C7A07A] text-[#FAF8F5] dark:text-[#12100E]'
-                : 'bg-[#FAF8F5]/90 dark:bg-[#12100E]/85 text-[#1C1917] dark:text-[#F5F1EB] hover:bg-white dark:hover:bg-[#221E1A]'
+                ? 'bg-[#2370F4] dark:bg-[#60A5FA] text-[#FFFFFF] dark:text-[#0B111D]'
+                : 'bg-[#FFFFFF]/90 dark:bg-[#0B111D]/85 text-[#172337] dark:text-[#F8FAFC] hover:bg-white dark:hover:bg-[#172337]'
             }`}
           >
             <Heart
@@ -103,42 +120,44 @@ export function ProductCard({ product }: ProductCardProps) {
       <div className="pt-3 sm:pt-4 flex-1 flex flex-col justify-between gap-2.5 sm:gap-3">
         <div className="min-w-0">
           {/* Unboxed clean metadata with typographic separator */}
-          <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs tracking-wide uppercase text-[#57534E] dark:text-[#B5ABA0] truncate">
+          <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs tracking-wide uppercase text-[#526075] dark:text-[#94A3B8] truncate">
             <span className="truncate">{primaryCategory}</span>
             <span aria-hidden="true" className="shrink-0">·</span>
             <span
               className={`shrink-0 ${
                 isOutOfStock
                   ? 'text-[#991B1B] dark:text-[#FCA5A5]'
-                  : 'text-[#57534E] dark:text-[#B5ABA0]'
+                  : product.on_sale
+                    ? 'text-[#DC2626] dark:text-[#F87171] font-semibold'
+                    : 'text-[#16A34A] dark:text-[#4ADE80] font-medium'
               }`}
             >
               {isOutOfStock ? 'Sold Out' : product.on_sale ? 'Sale' : 'In Stock'}
             </span>
           </div>
 
-          <h3 className="mt-1 sm:mt-1.5 font-sans text-sm sm:text-base font-medium text-[#1C1917] dark:text-[#F5F1EB] leading-snug line-clamp-2">
+          <h3 className="mt-1 sm:mt-1.5 font-sans text-sm sm:text-base font-medium text-[#172337] dark:text-[#F8FAFC] leading-snug line-clamp-2">
             <a
               href={`/product/${product.slug}`}
               onClick={handleOpenProduct}
-              className="hover:text-[#7C5C3E] dark:hover:text-[#C7A07A] transition-colors"
+              className="hover:text-[#2370F4] dark:hover:text-[#60A5FA] transition-colors"
             >
               {product.name}
             </a>
           </h3>
 
-          <p className="hidden sm:line-clamp-2 mt-1 text-sm text-[#57534E] dark:text-[#B5ABA0] leading-relaxed">
+          <p className="hidden sm:line-clamp-2 mt-1 text-sm text-[#526075] dark:text-[#94A3B8] leading-relaxed">
             {product.short_description}
           </p>
         </div>
 
-        <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 border-t border-[#E6DFD5] dark:border-[#322C26]">
+        <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 border-t border-[#E2E8F0] dark:border-[#25344D]">
           <div className="flex items-baseline gap-1.5 sm:gap-2 tabular-nums min-w-0">
-            <span className="text-sm sm:text-[15px] font-semibold text-[#1C1917] dark:text-[#F5F1EB] truncate">
+            <span className="text-sm sm:text-[15px] font-semibold text-[#172337] dark:text-[#F8FAFC] truncate">
               {formatPrice(product.price)}
             </span>
             {product.on_sale && product.regular_price && (
-              <span className="text-[11px] sm:text-xs text-[#57534E] dark:text-[#B5ABA0] line-through truncate">
+              <span className="text-[11px] sm:text-xs text-[#526075] dark:text-[#94A3B8] line-through truncate">
                 {formatPrice(product.regular_price)}
               </span>
             )}
@@ -148,10 +167,10 @@ export function ProductCard({ product }: ProductCardProps) {
             type="button"
             disabled={isOutOfStock}
             onClick={handleQuickAdd}
-            className={`w-full sm:w-auto px-3 py-2 text-[11px] sm:text-xs font-medium rounded-md flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+            className={`w-full sm:w-auto px-3.5 py-2 text-[11px] sm:text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors shadow-xs ${
               isOutOfStock
-                ? 'bg-[#F3EFE9] dark:bg-[#1B1815] text-[#57534E] dark:text-[#B5ABA0] cursor-not-allowed'
-                : 'bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] hover:bg-[#332E2A] dark:hover:bg-[#E6DFD5]'
+                ? 'bg-[#F4F7FC] dark:bg-[#131C2E] text-[#526075] dark:text-[#94A3B8] cursor-not-allowed'
+                : 'bg-[#2370F4] hover:bg-[#1B5CD1] text-white active:scale-[0.98]'
             }`}
           >
             <ShoppingBag className="w-3.5 h-3.5" />

@@ -23,6 +23,7 @@ import {
 import {
   addCartItem,
   applyCouponToCart,
+  buildShippingRatesResponse,
   getCart,
   removeCouponFromCart,
   selectCartShippingRate,
@@ -33,22 +34,33 @@ import { getCategoryBySlug, listCategories } from '../services/categoryService';
 import { submitCheckoutOrder } from '../services/checkoutService';
 import { validateCouponCode } from '../services/couponService';
 import {
+  addCustomerPaymentMethod,
   authenticateCustomer,
+  deleteCustomerPaymentMethod,
   getCustomerById,
+  getCustomerPaymentMethods,
   getCustomerWishlist,
   registerCustomer,
   requestPasswordReset,
   saveCustomerWishlist,
+  setDefaultCustomerPaymentMethod,
+  updateAccountDetails,
+  updateCustomerAddress,
   updateCustomerProfile,
 } from '../services/customerService';
 import {
+  getAuthorizedOrderForCheckout,
   getCustomerOrderDetail,
+  initiateOrderPayAction,
   listAdminOrders,
+  listCustomerDownloads,
   listCustomerOrders,
   lookupGuestOrder,
+  resolveAuthorizedCustomerDownload,
   updateAdminOrderStatus,
 } from '../services/orderService';
 import {
+  extractAllowedNombaCheckoutUrl,
   getAdminPaymentConfiguration,
   getPublicPaymentConfiguration,
   initiateNombaPayment,
@@ -72,6 +84,7 @@ import {
   getAdminAuthStatus,
   getShippingConfiguration,
   importWooCommerceShippingConfiguration,
+  inspectWooCommerceShippingSetup,
   listShippingZones,
   resetShippingConfiguration,
   unlockWithAdminPasscode,
@@ -421,6 +434,89 @@ export function createApiRouter(): express.Router {
     }
   });
 
+  router.get('/shipping/setup', async (_req, res) => {
+    try {
+      const setup = await inspectWooCommerceShippingSetup();
+      res.json(setup);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.get('/shipping/rates', async (req, res) => {
+    try {
+      const token = getCartTokenFromRequest(req);
+      const result = await getCart(token);
+      if (result.cartToken) {
+        setHttpOnlyCookie(res, req, CART_COOKIE_NAME, result.cartToken, 60 * 60 * 24 * 14);
+      }
+      res.json(buildShippingRatesResponse(result.cart, result.cartToken));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.post('/shipping/rates', async (req, res) => {
+    try {
+      const token = getCartTokenFromRequest(req);
+      const body = (req.body || {}) as Record<string, unknown>;
+      const hasAddressFields = Boolean(
+        body.country || body.state || body.city || body.address_1 || body.postcode || body.shipping || body.billing
+      );
+      const result = hasAddressFields
+        ? await updateCartCustomer(token, body)
+        : await getCart(token);
+      if (result.cartToken) {
+        setHttpOnlyCookie(res, req, CART_COOKIE_NAME, result.cartToken, 60 * 60 * 24 * 14);
+      }
+      res.json(buildShippingRatesResponse(result.cart, result.cartToken));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.post('/shipping/update-address', async (req, res) => {
+    try {
+      const token = getCartTokenFromRequest(req);
+      const body = (req.body || {}) as Record<string, unknown>;
+      const shippingObj = (body.shipping as Record<string, unknown> | undefined) || body;
+      const country = sanitizePlainText(String(shippingObj.country || ''), 10);
+      if (!country) {
+        res.status(400).json({
+          error: 'Please select a delivery country to calculate shipping rates.',
+          code: 'VALIDATION_ERROR',
+        });
+        return;
+      }
+      const result = await updateCartCustomer(token, body);
+      if (result.cartToken) {
+        setHttpOnlyCookie(res, req, CART_COOKIE_NAME, result.cartToken, 60 * 60 * 24 * 14);
+      }
+      res.json(buildShippingRatesResponse(result.cart, result.cartToken));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.post('/shipping/select-method', async (req, res) => {
+    try {
+      const token = getCartTokenFromRequest(req);
+      const { rateId, packageId } = (req.body || {}) as { rateId?: string; packageId?: number };
+      const parsedPkg = packageId !== undefined ? Number(packageId) : undefined;
+      const result = await selectCartShippingRate(
+        token,
+        rateId || '',
+        parsedPkg !== undefined && Number.isInteger(parsedPkg) ? parsedPkg : undefined
+      );
+      if (result.cartToken) {
+        setHttpOnlyCookie(res, req, CART_COOKIE_NAME, result.cartToken, 60 * 60 * 24 * 14);
+      }
+      res.json(buildShippingRatesResponse(result.cart, result.cartToken));
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
   router.get('/shipping/zones', async (_req, res) => {
     try {
       const zones = await listShippingZones();
@@ -434,19 +530,28 @@ export function createApiRouter(): express.Router {
     res.json(getShippingConfiguration());
   });
 
-  router.post('/shipping/calculate', (req, res) => {
+  router.post('/shipping/calculate', async (req, res) => {
     try {
-      const { country, state, subtotalNgn } = req.body as {
-        country?: string;
-        state?: string;
-        subtotalNgn?: number;
-      };
-      const result = calculateShippingForAddress({
-        country: sanitizePlainText(country || 'NG', 10),
-        state: sanitizePlainText(state || '', 80),
-        subtotalNgn: Number(subtotalNgn || 0),
-      });
-      res.json(result);
+      if (isDevFixtureMode()) {
+        const { country, state, subtotalNgn } = req.body as {
+          country?: string;
+          state?: string;
+          subtotalNgn?: number;
+        };
+        const result = calculateShippingForAddress({
+          country: sanitizePlainText(country || 'NG', 10),
+          state: sanitizePlainText(state || '', 80),
+          subtotalNgn: Number(subtotalNgn || 0),
+        });
+        res.json(result);
+        return;
+      }
+      const token = getCartTokenFromRequest(req);
+      const updated = await updateCartCustomer(token, req.body || {});
+      if (updated.cartToken) {
+        setHttpOnlyCookie(res, req, CART_COOKIE_NAME, updated.cartToken, 60 * 60 * 24 * 14);
+      }
+      res.json(buildShippingRatesResponse(updated.cart, updated.cartToken));
     } catch (err) {
       sendError(res, err);
     }
@@ -817,7 +922,14 @@ export function createApiRouter(): express.Router {
     try {
       const session = extractSessionFromRequest(req);
       const token = getCartTokenFromRequest(req);
-      const { billing, shipping, shipToDifferentAddress, customerNote, paymentMethod } = req.body;
+      const {
+        billing,
+        shipping,
+        shipToDifferentAddress,
+        customerNote,
+        paymentMethod,
+        selectedShippingRateId,
+      } = req.body;
 
       const checkoutResult = await submitCheckoutOrder({
         cartToken: token,
@@ -827,13 +939,88 @@ export function createApiRouter(): express.Router {
         shipToDifferentAddress,
         customerNote,
         paymentMethod,
+        selectedShippingRateId,
       });
 
       if (checkoutResult.cartToken) {
         setHttpOnlyCookie(res, req, CART_COOKIE_NAME, checkoutResult.cartToken, 60 * 60 * 24 * 14);
       }
 
-      res.status(201).json(checkoutResult);
+      const rawRedirect = (checkoutResult.storeApiPaymentResult as { redirect_url?: unknown } | undefined)
+        ?.redirect_url;
+      const nombaCheckoutLink = extractAllowedNombaCheckoutUrl(rawRedirect) || undefined;
+
+      res.status(201).json({
+        ...checkoutResult,
+        ...(nombaCheckoutLink ? { nombaCheckoutLink } : {}),
+      });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.get('/checkout/order-received/:orderId', async (req, res) => {
+    try {
+      const session = extractSessionFromRequest(req);
+      const orderId = Number(req.params.orderId);
+      const orderKey = typeof req.query.key === 'string' ? req.query.key : undefined;
+      const [order, gateways] = await Promise.all([
+        getAuthorizedOrderForCheckout(orderId, {
+          customerId: session?.customerId,
+          orderKey,
+        }),
+        inspectPaymentGateways().catch(() => []),
+      ]);
+      res.json({ order, gateways });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.get('/checkout/order-pay/:orderId', async (req, res) => {
+    try {
+      const session = extractSessionFromRequest(req);
+      const orderId = Number(req.params.orderId);
+      const orderKey = typeof req.query.key === 'string' ? req.query.key : undefined;
+      const [order, gateways] = await Promise.all([
+        getAuthorizedOrderForCheckout(orderId, {
+          customerId: session?.customerId,
+          orderKey,
+        }),
+        inspectPaymentGateways().catch(() => []),
+      ]);
+      const normalizedStatus = (order.status || '').toLowerCase();
+      const eligibleForPayment = Boolean(order.needs_payment) || normalizedStatus === 'on-hold';
+      const awaitingManualTransfer =
+        normalizedStatus === 'on-hold' ||
+        ['bacs', 'bank_transfer', 'western_union'].includes(
+          (order.payment_method || '').toLowerCase()
+        );
+      res.json({
+        order,
+        gateways,
+        eligibleForPayment,
+        awaitingManualTransfer,
+      });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.post('/checkout/order-pay/:orderId', checkoutRateLimit, async (req, res) => {
+    try {
+      const session = extractSessionFromRequest(req);
+      const orderId = Number(req.params.orderId);
+      const { orderKey, paymentMethod } = (req.body || {}) as {
+        orderKey?: string;
+        paymentMethod?: string;
+      };
+      const result = await initiateOrderPayAction(orderId, {
+        customerId: session?.customerId,
+        orderKey: orderKey || (typeof req.query.key === 'string' ? req.query.key : undefined),
+        paymentMethod: paymentMethod || 'nomba',
+      });
+      res.json(result);
     } catch (err) {
       sendError(res, err);
     }
@@ -842,11 +1029,22 @@ export function createApiRouter(): express.Router {
   router.post('/payment/nomba/initiate', checkoutRateLimit, async (req, res) => {
     try {
       const cfg = getServerConfig();
-      const { orderId, email } = req.body as { orderId?: number; email?: string };
-      const callbackUrl = `${cfg.siteUrl}/checkout/verify?orderId=${Number(orderId)}`;
+      const session = extractSessionFromRequest(req);
+      const { orderId, email, orderKey } = req.body as {
+        orderId?: number;
+        email?: string;
+        orderKey?: string;
+      };
+      const cleanOrderId = Number(orderId);
+      const order = await getAuthorizedOrderForCheckout(cleanOrderId, {
+        customerId: session?.customerId,
+        orderKey,
+      });
+      const keyParam = orderKey ? `&key=${encodeURIComponent(orderKey)}` : '';
+      const callbackUrl = `${cfg.siteUrl}/checkout/verify?orderId=${cleanOrderId}${keyParam}`;
       const payment = await initiateNombaPayment({
-        orderId: Number(orderId),
-        customerEmail: sanitizeEmail(email),
+        orderId: cleanOrderId,
+        customerEmail: sanitizeEmail(email || order.billing?.email) || 'customer@kirasecretskincare1.com',
         callbackUrl,
       });
       res.json(payment);
@@ -857,12 +1055,21 @@ export function createApiRouter(): express.Router {
 
   router.post('/payment/nomba/verify', checkoutRateLimit, async (req, res) => {
     try {
-      const { orderId, orderReference } = req.body as {
+      const session = extractSessionFromRequest(req);
+      const { orderId, orderReference, orderKey } = req.body as {
         orderId?: number;
         orderReference?: string;
+        orderKey?: string;
       };
+      const cleanOrderId = Number(orderId);
+      if (session?.customerId || orderKey) {
+        await getAuthorizedOrderForCheckout(cleanOrderId, {
+          customerId: session?.customerId,
+          orderKey: orderKey || (typeof req.query.key === 'string' ? req.query.key : undefined),
+        });
+      }
       const verification = await verifyAndSettleNombaTransaction({
-        orderId: Number(orderId),
+        orderId: cleanOrderId,
         orderReference: orderReference || '',
       });
       res.json(verification);
@@ -940,6 +1147,16 @@ export function createApiRouter(): express.Router {
     }
   });
 
+  router.post('/auth/lost-password', authRateLimit, async (req, res) => {
+    try {
+      const { email } = req.body as { email?: string };
+      const result = await requestPasswordReset(email || '');
+      res.json(result);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
   router.put('/account/profile', requireAuthenticatedCustomer, async (req: AuthedRequest, res) => {
     try {
       const session = req.customerSession!;
@@ -950,11 +1167,60 @@ export function createApiRouter(): express.Router {
     }
   });
 
+  router.put('/account/edit-account', requireAuthenticatedCustomer, async (req: AuthedRequest, res) => {
+    try {
+      const session = req.customerSession!;
+      const body = (req.body || {}) as {
+        first_name?: string;
+        last_name?: string;
+        display_name?: string;
+        email?: string;
+        current_password?: string;
+        new_password?: string;
+      };
+      const { customer, sessionToken } = await updateAccountDetails(session.customerId, {
+        first_name: body.first_name || '',
+        last_name: body.last_name || '',
+        display_name: body.display_name,
+        email: body.email || '',
+        current_password: body.current_password,
+        new_password: body.new_password,
+      });
+      setHttpOnlyCookie(res, req, SESSION_COOKIE_NAME, sessionToken);
+      res.json({ customer, sessionToken });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.put('/account/edit-address', requireAuthenticatedCustomer, async (req: AuthedRequest, res) => {
+    try {
+      const session = req.customerSession!;
+      const { type, address } = (req.body || {}) as {
+        type?: 'billing' | 'shipping';
+        address?: Record<string, unknown>;
+      };
+      const updated = await updateCustomerAddress(
+        session.customerId,
+        type === 'shipping' ? 'shipping' : 'billing',
+        (address || {}) as Record<string, string>
+      );
+      res.json({ customer: updated });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
   router.get('/account/orders', requireAuthenticatedCustomer, async (req: AuthedRequest, res) => {
     try {
       const session = req.customerSession!;
-      const orders = await listCustomerOrders(session.customerId);
-      res.json({ orders });
+      const result = await listCustomerOrders(session.customerId, {
+        page: req.query.page ? Number(req.query.page) : 1,
+        perPage: req.query.perPage ? Number(req.query.perPage) : 10,
+        status: typeof req.query.status === 'string' ? req.query.status : undefined,
+        search: typeof req.query.search === 'string' ? req.query.search : undefined,
+      });
+      res.json(result);
     } catch (err) {
       sendError(res, err);
     }
@@ -970,6 +1236,79 @@ export function createApiRouter(): express.Router {
       }
       const order = await getCustomerOrderDetail(orderId, session.customerId);
       res.json({ order });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.get('/account/downloads', requireAuthenticatedCustomer, async (req: AuthedRequest, res) => {
+    try {
+      const session = req.customerSession!;
+      const downloads = await listCustomerDownloads(session.customerId);
+      res.json({ downloads });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.get('/account/downloads/:downloadId', requireAuthenticatedCustomer, async (req: AuthedRequest, res) => {
+    try {
+      const session = req.customerSession!;
+      const orderId = req.query.orderId ? Number(req.query.orderId) : undefined;
+      const result = await resolveAuthorizedCustomerDownload(
+        session.customerId,
+        req.params.downloadId,
+        orderId
+      );
+      const buf = await result.upstreamResponse.buffer();
+      const contentType =
+        result.upstreamResponse.headers.get('content-type') || 'application/octet-stream';
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${result.fileName}"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.send(buf);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.get('/account/payment-methods', requireAuthenticatedCustomer, async (req: AuthedRequest, res) => {
+    try {
+      const session = req.customerSession!;
+      const result = await getCustomerPaymentMethods(session.customerId);
+      res.json(result);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.post('/account/payment-methods/add', requireAuthenticatedCustomer, async (req: AuthedRequest, res) => {
+    try {
+      const session = req.customerSession!;
+      const created = await addCustomerPaymentMethod(session.customerId, req.body || {});
+      res.status(201).json({ method: created });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.post('/account/payment-methods/delete', requireAuthenticatedCustomer, async (req: AuthedRequest, res) => {
+    try {
+      const session = req.customerSession!;
+      const { tokenId } = (req.body || {}) as { tokenId?: number };
+      const result = await deleteCustomerPaymentMethod(session.customerId, Number(tokenId));
+      res.json(result);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.post('/account/payment-methods/default', requireAuthenticatedCustomer, async (req: AuthedRequest, res) => {
+    try {
+      const session = req.customerSession!;
+      const { tokenId } = (req.body || {}) as { tokenId?: number };
+      const result = await setDefaultCustomerPaymentMethod(session.customerId, Number(tokenId));
+      res.json(result);
     } catch (err) {
       sendError(res, err);
     }

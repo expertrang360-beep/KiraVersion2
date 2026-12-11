@@ -16,6 +16,7 @@ import type {
   ShippingGlobalRules,
   ShippingMethodRule,
   ShippingZoneConfig,
+  WooFlexibleShippingSetup,
 } from '../../src/types/commerce';
 import { listProducts } from './productService';
 
@@ -1040,4 +1041,193 @@ export async function importWooCommerceShippingConfiguration(): Promise<WooShipp
 
 function activePaymentOrRulesFreeFlag(): boolean {
   return activeShippingConfig.rules.freeShippingEnabled;
+}
+
+interface WooSystemStatusRaw {
+  settings?: {
+    weight_unit?: string;
+    dimension_unit?: string;
+  };
+  active_plugins?: Array<{
+    plugin?: string;
+    name?: string;
+    version?: string;
+  }>;
+}
+
+interface WooShippingClassRaw {
+  id: number;
+  name: string;
+  slug: string;
+  count?: number;
+}
+
+interface WooRestMethodDetailRaw extends WooRestMethodRaw {
+  settings?: WooRestMethodRaw['settings'] & {
+    method_rules?: { value?: unknown };
+    method_calculation_method?: { value?: string };
+    cart_calculation?: { value?: string };
+  };
+}
+
+function parseFlexibleShippingRulesMeta(method: WooRestMethodDetailRaw): {
+  hasRules: boolean;
+  rulesCount?: number;
+  calculationMethod?: string;
+} {
+  const calc =
+    method.settings?.method_calculation_method?.value ||
+    method.settings?.cart_calculation?.value;
+  const rawRules = method.settings?.method_rules?.value;
+  let rulesCount: number | undefined;
+  if (Array.isArray(rawRules)) {
+    rulesCount = rawRules.length;
+  } else if (typeof rawRules === 'string' && rawRules.trim().startsWith('[')) {
+    try {
+      const parsed = JSON.parse(rawRules);
+      if (Array.isArray(parsed)) rulesCount = parsed.length;
+    } catch {
+      // ignore unparseable rule string
+    }
+  }
+  return {
+    hasRules: Boolean(
+      method.method_id.includes('flexible_shipping') || (rulesCount !== undefined && rulesCount > 0)
+    ),
+    ...(rulesCount !== undefined ? { rulesCount } : {}),
+    ...(calc ? { calculationMethod: sanitizePlainText(String(calc), 40) } : {}),
+  };
+}
+
+export async function inspectWooCommerceShippingSetup(): Promise<WooFlexibleShippingSetup> {
+  assertWooConfiguredInProd();
+
+  if (isDevFixtureMode() || !isWooStoreConfigured()) {
+    return {
+      pluginDetected: false,
+      weightUnit: 'kg',
+      dimensionUnit: 'cm',
+      shippingClasses: [],
+      zones: activeShippingConfig.zones.map((z, idx) => ({
+        id: idx + 1,
+        name: z.name,
+        locations: [
+          ...z.countries.map((code) => ({ code, type: 'country' })),
+          ...z.states.map((code) => ({ code, type: 'state' })),
+        ],
+        methods: z.methods.map((m, mIdx) => ({
+          id: mIdx + 1,
+          instance_id: mIdx + 1,
+          title: m.name,
+          method_id: m.id.split(':')[0] || m.id,
+          enabled: m.enabled,
+          hasRules: m.id.includes('flexible_shipping'),
+        })),
+      })),
+    };
+  }
+
+  const cached = catalogCache.get<WooFlexibleShippingSetup>('shipping:woo-setup');
+  if (cached) return cached;
+
+  if (!isWooRestConfigured()) {
+    return {
+      pluginDetected: true,
+      pluginName: 'Flexible Shipping (Store API active)',
+      weightUnit: 'kg',
+      dimensionUnit: 'cm',
+      shippingClasses: [],
+      zones: [],
+    };
+  }
+
+  const [systemStatusRes, classesRes, zonesRes] = await Promise.all([
+    wooRestRequest<WooSystemStatusRaw>('system_status').catch(() => null),
+    wooRestRequest<WooShippingClassRaw[]>('products/shipping_classes?per_page=100').catch(() => ({
+      data: [] as WooShippingClassRaw[],
+    })),
+    wooRestRequest<WooRestZoneRaw[]>('shipping/zones'),
+  ]);
+
+  const orderedZones = [...(zonesRes.data || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const zones: WooFlexibleShippingSetup['zones'] = [];
+  let hasFlexibleMethod = false;
+
+  for (const wz of orderedZones) {
+    const [{ data: locations }, { data: methods }] = await Promise.all([
+      wz.id === 0
+        ? Promise.resolve({ data: [] as WooRestLocationRaw[] })
+        : wooRestRequest<WooRestLocationRaw[]>(`shipping/zones/${wz.id}/locations`).catch(() => ({
+            data: [] as WooRestLocationRaw[],
+          })),
+      wooRestRequest<WooRestMethodDetailRaw[]>(`shipping/zones/${wz.id}/methods`).catch(() => ({
+        data: [] as WooRestMethodDetailRaw[],
+      })),
+    ]);
+
+    const mappedMethods = (methods || []).map((m) => {
+      if (m.method_id.includes('flexible_shipping')) hasFlexibleMethod = true;
+      const meta = parseFlexibleShippingRulesMeta(m);
+      return {
+        id: Number(m.id),
+        instance_id: Number(m.instance_id || m.id),
+        title: sanitizePlainText(m.title || m.method_title || 'Shipping', 120),
+        method_id: sanitizePlainText(m.method_id, 80),
+        method_title: m.method_title ? sanitizePlainText(m.method_title, 120) : undefined,
+        enabled: Boolean(m.enabled),
+        hasRules: meta.hasRules,
+        ...(meta.rulesCount !== undefined ? { rulesCount: meta.rulesCount } : {}),
+        ...(meta.calculationMethod ? { calculationMethod: meta.calculationMethod } : {}),
+      };
+    });
+
+    zones.push({
+      id: Number(wz.id),
+      name: sanitizePlainText(wz.name || (wz.id === 0 ? 'Rest of the World' : `Zone ${wz.id}`), 120),
+      locations: (locations || []).map((loc) => ({
+        code: sanitizePlainText(loc.code, 40),
+        type: sanitizePlainText(loc.type, 20),
+      })),
+      methods: mappedMethods,
+    });
+  }
+
+  const activePlugins = systemStatusRes?.data?.active_plugins || [];
+  const fsProPlugin = activePlugins.find((p) =>
+    `${p.plugin || ''} ${p.name || ''}`.toLowerCase().includes('flexible-shipping-pro') ||
+    (p.name || '').toLowerCase().includes('flexible shipping pro')
+  );
+  const fsFreePlugin = activePlugins.find(
+    (p) =>
+      `${p.plugin || ''} ${p.name || ''}`.toLowerCase().includes('flexible-shipping') ||
+      (p.name || '').toLowerCase().includes('flexible shipping')
+  );
+  const detectedPlugin = fsProPlugin || fsFreePlugin;
+
+  const setup: WooFlexibleShippingSetup = {
+    pluginDetected: Boolean(detectedPlugin || hasFlexibleMethod),
+    pluginName: detectedPlugin?.name
+      ? sanitizePlainText(detectedPlugin.name, 100)
+      : hasFlexibleMethod
+        ? 'Flexible Shipping (WooCommerce)'
+        : undefined,
+    pluginVersion: detectedPlugin?.version ? sanitizePlainText(detectedPlugin.version, 30) : undefined,
+    isPro: Boolean(fsProPlugin),
+    weightUnit: systemStatusRes?.data?.settings?.weight_unit
+      ? sanitizePlainText(systemStatusRes.data.settings.weight_unit, 16)
+      : 'kg',
+    dimensionUnit: systemStatusRes?.data?.settings?.dimension_unit
+      ? sanitizePlainText(systemStatusRes.data.settings.dimension_unit, 16)
+      : 'cm',
+    shippingClasses: (classesRes.data || []).map((c) => ({
+      id: Number(c.id),
+      name: sanitizePlainText(c.name, 100),
+      slug: sanitizePlainText(c.slug, 100),
+      count: Number(c.count || 0),
+    })),
+    zones,
+  };
+
+  catalogCache.set('shipping:woo-setup', setup, 1000 * 60 * 5);
+  return setup;
 }

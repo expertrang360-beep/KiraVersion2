@@ -105,10 +105,10 @@ export function WishlistPage() {
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-14">
       <section>
-        <div className="border-b border-[#E6DFD5] dark:border-[#322C26] pb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="border-b border-[#E2E8F0] dark:border-[#25344D] pb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="font-display text-4xl text-[#1C1917] dark:text-[#F5F1EB]">Saved Wishlist</h1>
-            <p className="mt-1 text-sm text-[#57534E] dark:text-[#B5ABA0]">
+            <h1 className="font-display text-4xl text-[#172337] dark:text-[#F8FAFC]">Saved Wishlist</h1>
+            <p className="mt-1 text-sm text-[#526075] dark:text-[#94A3B8]">
               Saved items stay in your browser and synchronize to your customer account when signed in.
             </p>
           </div>
@@ -120,7 +120,7 @@ export function WishlistPage() {
                   type="button"
                   disabled={batchAdding}
                   onClick={handleMoveAllToBag}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] text-xs font-medium rounded-md hover:bg-[#332E2A] dark:hover:bg-[#E6DFD5] transition-colors disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium rounded-md hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] transition-colors disabled:opacity-60"
                 >
                   <ShoppingBag className="w-3.5 h-3.5" />
                   <span>
@@ -133,7 +133,7 @@ export function WishlistPage() {
               <button
                 type="button"
                 onClick={() => void clearWishlist()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 border border-[#E6DFD5] dark:border-[#322C26] text-[#57534E] dark:text-[#B5ABA0] hover:text-[#991B1B] dark:hover:text-[#FCA5A5] text-xs font-medium rounded-md transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2 border border-[#E2E8F0] dark:border-[#25344D] text-[#526075] dark:text-[#94A3B8] hover:text-[#991B1B] dark:hover:text-[#FCA5A5] text-xs font-medium rounded-md transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Clear Wishlist</span>
@@ -146,19 +146,19 @@ export function WishlistPage() {
           <div className="mt-8 grid grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-8">
             {[1, 2].map((n) => (
               <div key={n} className="space-y-3 animate-pulse">
-                <div className="aspect-[4/3] bg-[#F3EFE9] dark:bg-[#1B1815] rounded-lg" />
-                <div className="h-4 w-2/3 bg-[#F3EFE9] dark:bg-[#1B1815] rounded" />
-                <div className="h-4 w-1/3 bg-[#F3EFE9] dark:bg-[#1B1815] rounded" />
+                <div className="aspect-[4/3] bg-[#F4F7FC] dark:bg-[#131C2E] rounded-lg" />
+                <div className="h-4 w-2/3 bg-[#F4F7FC] dark:bg-[#131C2E] rounded" />
+                <div className="h-4 w-1/3 bg-[#F4F7FC] dark:bg-[#131C2E] rounded" />
               </div>
             ))}
           </div>
         ) : wishlistedProducts.length === 0 ? (
-          <div className="mt-8 bg-[#F3EFE9]/60 dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] rounded-lg p-12 text-center">
-            <p className="font-display text-2xl text-[#1C1917] dark:text-[#F5F1EB]">No items saved yet</p>
+          <div className="mt-8 bg-[#F4F7FC]/60 dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg p-12 text-center">
+            <p className="font-display text-2xl text-[#172337] dark:text-[#F8FAFC]">No items saved yet</p>
             <button
               type="button"
               onClick={() => navigate('/shop')}
-              className="mt-5 px-6 py-3 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] text-sm rounded-md hover:bg-[#332E2A] dark:hover:bg-[#E6DFD5] transition-colors"
+              className="mt-5 px-6 py-3 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-sm rounded-md hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] transition-colors"
             >
               Browse Formulations
             </button>
@@ -174,15 +174,15 @@ export function WishlistPage() {
 
       {/* Formula Comparison Section */}
       {comparedProducts.length > 0 && (
-        <section className="pt-8 border-t border-[#E6DFD5] dark:border-[#322C26]">
-          <h2 className="font-display text-3xl text-[#1C1917] dark:text-[#F5F1EB] mb-6">Formula Comparison</h2>
-          <div className="overflow-x-auto bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl">
+        <section className="pt-8 border-t border-[#E2E8F0] dark:border-[#25344D]">
+          <h2 className="font-display text-3xl text-[#172337] dark:text-[#F8FAFC] mb-6">Formula Comparison</h2>
+          <div className="overflow-x-auto bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#E6DFD5] dark:border-[#322C26]">
+              <thead className="border-b border-[#E2E8F0] dark:border-[#25344D]">
                 <tr>
-                  <th className="py-4 px-5 text-xs uppercase text-[#57534E] dark:text-[#B5ABA0] w-44">Attribute</th>
+                  <th className="py-4 px-5 text-xs uppercase text-[#526075] dark:text-[#94A3B8] w-44">Attribute</th>
                   {comparedProducts.map((p) => (
-                    <th key={p.id} className="py-4 px-5 font-medium text-[#1C1917] dark:text-[#F5F1EB] min-w-[200px]">
+                    <th key={p.id} className="py-4 px-5 font-medium text-[#172337] dark:text-[#F8FAFC] min-w-[200px]">
                       <div className="flex items-center justify-between gap-2">
                         <a
                           href={`/product/${p.slug}`}
@@ -190,14 +190,14 @@ export function WishlistPage() {
                             e.preventDefault();
                             openProductModal(p);
                           }}
-                          className="hover:text-[#7C5C3E] dark:hover:text-[#C7A07A] line-clamp-2"
+                          className="hover:text-[#2370F4] dark:hover:text-[#60A5FA] line-clamp-2"
                         >
                           {p.name}
                         </a>
                         <button
                           type="button"
                           onClick={() => toggleCompare(p.id)}
-                          className="text-xs underline text-[#57534E] dark:text-[#B5ABA0] font-normal shrink-0"
+                          className="text-xs underline text-[#526075] dark:text-[#94A3B8] font-normal shrink-0"
                         >
                           Remove
                         </button>
@@ -206,9 +206,9 @@ export function WishlistPage() {
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E6DFD5] dark:divide-[#322C26] text-[#1C1917] dark:text-[#F5F1EB]">
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#25344D] text-[#172337] dark:text-[#F8FAFC]">
                 <tr>
-                  <td className="py-3.5 px-5 text-[#57534E] dark:text-[#B5ABA0]">Price</td>
+                  <td className="py-3.5 px-5 text-[#526075] dark:text-[#94A3B8]">Price</td>
                   {comparedProducts.map((p) => (
                     <td key={p.id} className="py-3.5 px-5 tabular-nums font-semibold">
                       {formatPrice(p.price)}
@@ -216,7 +216,7 @@ export function WishlistPage() {
                   ))}
                 </tr>
                 <tr>
-                  <td className="py-3.5 px-5 text-[#57534E] dark:text-[#B5ABA0]">Category</td>
+                  <td className="py-3.5 px-5 text-[#526075] dark:text-[#94A3B8]">Category</td>
                   {comparedProducts.map((p) => (
                     <td key={p.id} className="py-3.5 px-5">
                       {p.categories.map((c) => c.name).join(', ')}
@@ -224,7 +224,7 @@ export function WishlistPage() {
                   ))}
                 </tr>
                 <tr>
-                  <td className="py-3.5 px-5 text-[#57534E] dark:text-[#B5ABA0]">Availability</td>
+                  <td className="py-3.5 px-5 text-[#526075] dark:text-[#94A3B8]">Availability</td>
                   {comparedProducts.map((p) => (
                     <td key={p.id} className="py-3.5 px-5">
                       {p.stock_status === 'instock' ? 'In Stock' : 'Out of Stock'}
@@ -232,15 +232,15 @@ export function WishlistPage() {
                   ))}
                 </tr>
                 <tr>
-                  <td className="py-3.5 px-5 text-[#57534E] dark:text-[#B5ABA0]">Key Focus</td>
+                  <td className="py-3.5 px-5 text-[#526075] dark:text-[#94A3B8]">Key Focus</td>
                   {comparedProducts.map((p) => (
-                    <td key={p.id} className="py-3.5 px-5 text-[#57534E] dark:text-[#B5ABA0]">
+                    <td key={p.id} className="py-3.5 px-5 text-[#526075] dark:text-[#94A3B8]">
                       {p.short_description}
                     </td>
                   ))}
                 </tr>
                 <tr>
-                  <td className="py-3.5 px-5 text-[#57534E] dark:text-[#B5ABA0]">Action</td>
+                  <td className="py-3.5 px-5 text-[#526075] dark:text-[#94A3B8]">Action</td>
                   {comparedProducts.map((p) => (
                     <td key={p.id} className="py-3.5 px-5">
                       <button
@@ -257,7 +257,7 @@ export function WishlistPage() {
                             showToast(err instanceof Error ? err.message : 'Unable to add item');
                           }
                         }}
-                        className="px-4 py-2 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] text-xs font-medium rounded-md disabled:bg-[#E6DFD5] dark:disabled:bg-[#322C26] disabled:text-[#57534E] dark:disabled:text-[#8E8479]"
+                        className="px-4 py-2 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium rounded-md disabled:bg-[#E2E8F0] dark:disabled:bg-[#25344D] disabled:text-[#526075] dark:disabled:text-[#8E8479]"
                       >
                         {p.stock_status === 'outofstock'
                           ? 'Sold Out'

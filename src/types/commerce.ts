@@ -24,6 +24,12 @@ export interface ProductAttribute {
   options: string[];
 }
 
+export interface ProductDimensions {
+  length: string;
+  width: string;
+  height: string;
+}
+
 export interface ProductVariation {
   id: number;
   sku: string;
@@ -33,6 +39,11 @@ export interface ProductVariation {
   on_sale: boolean;
   stock_status: 'instock' | 'outofstock' | 'onbackorder';
   stock_quantity: number | null;
+  weight?: string;
+  dimensions?: ProductDimensions;
+  shipping_class?: string;
+  shipping_class_id?: number;
+  virtual?: boolean;
   attributes: Array<{
     id?: number;
     name: string;
@@ -64,6 +75,14 @@ export interface Product {
   ingredients?: string;
   usage_instructions?: string;
   shipping_info?: string;
+  weight?: string;
+  formatted_weight?: string;
+  dimensions?: ProductDimensions;
+  formatted_dimensions?: string;
+  shipping_class?: string;
+  shipping_class_id?: number;
+  virtual?: boolean;
+  shipping_required?: boolean;
   categories: Array<{ id: number; name: string; slug: string }>;
   images: ProductImage[];
   attributes: ProductAttribute[];
@@ -99,6 +118,7 @@ export interface CartItem {
   line_subtotal: string;
   line_total: string;
   stock_status: 'instock' | 'outofstock' | 'onbackorder';
+  virtual?: boolean;
 }
 
 export interface CartCoupon {
@@ -107,12 +127,81 @@ export interface CartCoupon {
   discount_amount: string;
 }
 
+export interface ShippingDestination {
+  address_1?: string;
+  address_2?: string;
+  city?: string;
+  state?: string;
+  postcode?: string;
+  country?: string;
+}
+
 export interface ShippingRate {
   rate_id: string;
+  package_id?: number;
+  method_id?: string;
+  instance_id?: number | string;
   name: string;
   description?: string;
+  delivery_time?: string;
   price: string;
+  taxes?: string;
+  currency_code?: string;
+  currency_symbol?: string;
   selected: boolean;
+}
+
+export interface ShippingPackage {
+  package_id: number;
+  name: string;
+  destination: ShippingDestination;
+  items?: Array<{ key: string; name: string; quantity: number }>;
+  rates: ShippingRate[];
+}
+
+export interface ShippingRatesResponse {
+  cart: CartState;
+  cartToken: string;
+  needsShipping: boolean;
+  hasCalculatedShipping: boolean;
+  shippingPackages: ShippingPackage[];
+  rates: ShippingRate[];
+  selectedRateId: string | null;
+  destination: ShippingDestination;
+  formattedWeight?: string;
+  freeShippingNotice?: string;
+  unavailableReason?: string;
+}
+
+export interface WooFlexibleShippingSetup {
+  pluginDetected: boolean;
+  pluginName?: string;
+  pluginVersion?: string;
+  isPro?: boolean;
+  weightUnit?: string;
+  dimensionUnit?: string;
+  shippingClasses: Array<{
+    id: number;
+    name: string;
+    slug: string;
+    count: number;
+  }>;
+  zones: Array<{
+    id: number;
+    name: string;
+    locations: Array<{ code: string; type: string }>;
+    methods: Array<{
+      id: number;
+      instance_id: number;
+      title: string;
+      method_id: string;
+      method_title?: string;
+      enabled: boolean;
+      hasRules?: boolean;
+      rulesCount?: number;
+      calculationMethod?: string;
+    }>;
+  }>;
 }
 
 export interface CartState {
@@ -120,7 +209,15 @@ export interface CartState {
   item_count: number;
   coupons: CartCoupon[];
   shipping_rates: ShippingRate[];
+  shipping_packages?: ShippingPackage[];
   selected_shipping_rate: string | null;
+  needs_shipping?: boolean;
+  has_calculated_shipping?: boolean;
+  items_weight?: string;
+  formatted_weight?: string;
+  free_shipping_notice?: string;
+  shipping_address?: CustomerAddress;
+  billing_address?: CustomerAddress;
   currency: {
     code: string;
     symbol: string;
@@ -155,6 +252,7 @@ export interface CustomerProfile {
   email: string;
   first_name: string;
   last_name: string;
+  display_name?: string;
   username: string;
   billing: CustomerAddress;
   shipping: CustomerAddress;
@@ -174,10 +272,49 @@ export interface OrderLineItem {
   image?: string;
 }
 
+export interface OrderNote {
+  id: number;
+  date_created: string;
+  note: string;
+  customer_note: boolean;
+  author?: string;
+}
+
+export interface OrderDownloadItem {
+  download_id: string;
+  download_name: string;
+  product_id: number;
+  product_name: string;
+  downloads_remaining: string;
+  access_expires: string;
+  order_id: number;
+}
+
+export interface CustomerDownload {
+  download_id: string;
+  product_id: number;
+  product_name: string;
+  download_name: string;
+  order_id: number;
+  downloads_remaining: string;
+  access_expires: string;
+  file_name?: string;
+}
+
+export interface OrderShippingLine {
+  id?: number;
+  method_id: string;
+  method_title: string;
+  total: string;
+}
+
 export interface OrderRecord {
   id: number;
   number: string;
+  order_key?: string;
+  customer_id?: number;
   status: string;
+  needs_payment?: boolean;
   currency: string;
   currency_symbol: string;
   date_created: string;
@@ -193,7 +330,40 @@ export interface OrderRecord {
   billing: CustomerAddress;
   shipping: CustomerAddress;
   line_items: OrderLineItem[];
+  shipping_lines?: OrderShippingLine[];
+  notes?: OrderNote[];
+  downloads?: OrderDownloadItem[];
   isDevFixture?: boolean;
+}
+
+export interface PaginatedOrdersResult {
+  orders: OrderRecord[];
+  total: number;
+  totalPages: number;
+  page: number;
+  perPage: number;
+}
+
+export interface SavedPaymentMethod {
+  id: number;
+  gateway_id: string;
+  type: string;
+  last4?: string;
+  brand?: string;
+  expiry_month?: string;
+  expiry_year?: string;
+  is_default: boolean;
+  label: string;
+}
+
+export interface PaymentTokenCapabilities {
+  supported: boolean;
+  reason: string;
+  supportedGateways: Array<{
+    id: string;
+    title: string;
+    supportsTokenization: boolean;
+  }>;
 }
 
 export type PaymentMethodType = 'online-gateway' | 'bank_transfer' | 'western_union' | 'custom';

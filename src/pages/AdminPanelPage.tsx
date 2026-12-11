@@ -178,7 +178,7 @@ function statusBadgeClasses(status: string): string {
     case 'trash':
       return 'bg-[#FEF2F2] dark:bg-[#2B1616] text-[#991B1B] dark:text-[#FCA5A5] border-[#FECACA] dark:border-[#4D2424]';
     default:
-      return 'bg-[#F3EFE9] dark:bg-[#1B1815] text-[#57534E] dark:text-[#B5ABA0] border-[#E6DFD5] dark:border-[#322C26]';
+      return 'bg-[#F4F7FC] dark:bg-[#131C2E] text-[#526075] dark:text-[#94A3B8] border-[#E2E8F0] dark:border-[#25344D]';
   }
 }
 
@@ -587,7 +587,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
   };
 
   const inputClass =
-    'w-full bg-white dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] rounded-md px-3.5 py-2 text-sm text-[#1C1917] dark:text-[#F5F1EB] placeholder:text-[#8A7F74] dark:placeholder:text-[#8E8479] focus:outline-none focus:border-[#7C5C3E] dark:focus:border-[#C7A07A]';
+    'w-full bg-white dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-md px-3.5 py-2 text-sm text-[#172337] dark:text-[#F8FAFC] placeholder:text-[#8A7F74] dark:placeholder:text-[#8E8479] focus:outline-none focus:border-[#2370F4] dark:focus:border-[#60A5FA]';
 
   const isRefreshing =
     overviewLoading || ordersLoading || productsLoading || reviewsLoading || adminStatusLoading;
@@ -598,28 +598,28 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
   if (!adminToken || !adminStatus?.authenticated) {
     return (
       <div className="max-w-lg mx-auto px-4 sm:px-6 py-16 lg:py-24">
-        <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-7 sm:p-8 space-y-6">
+        <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-7 sm:p-8 space-y-6">
           <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-lg bg-[#F3EFE9] dark:bg-[#1B1815] text-[#7C5C3E] dark:text-[#C7A07A]">
+            <div className="p-2.5 rounded-lg bg-[#F4F7FC] dark:bg-[#131C2E] text-[#2370F4] dark:text-[#60A5FA]">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-[#7C5C3E] dark:text-[#C7A07A]">
+              <p className="text-xs font-medium uppercase tracking-wider text-[#2370F4] dark:text-[#60A5FA]">
                 Store Operations
               </p>
-              <h1 className="font-display text-3xl text-[#1C1917] dark:text-[#F5F1EB] mt-1">
+              <h1 className="font-display text-3xl text-[#172337] dark:text-[#F8FAFC] mt-1">
                 Kira Secret Admin Panel
               </h1>
             </div>
           </div>
 
           {adminStatusLoading && !adminStatus ? (
-            <div className="py-8 text-sm text-[#57534E] dark:text-[#B5ABA0] text-center">
+            <div className="py-8 text-sm text-[#526075] dark:text-[#94A3B8] text-center">
               Checking admin verification state...
             </div>
           ) : (
             <form onSubmit={handlePasscodeSubmit} className="space-y-4">
-              <div className="bg-[#FAF8F5] dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] rounded-lg p-4 text-xs text-[#57534E] dark:text-[#B5ABA0] leading-relaxed">
+              <div className="bg-[#FFFFFF] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg p-4 text-xs text-[#526075] dark:text-[#94A3B8] leading-relaxed">
                 {adminStatus?.mode === 'unclaimed'
                   ? 'First-run setup: create a Store Admin Passcode (minimum 6 characters) to protect order updates, catalog pricing, shipping zones, and payment settings.'
                   : 'Enter your Store Admin Passcode to unlock orders, catalog inventory, shipping zones, payment gateways, and review moderation.'}
@@ -637,7 +637,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
               <div>
                 <label
                   htmlFor="admin-panel-passcode"
-                  className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1.5"
+                  className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1.5"
                 >
                   {adminStatus?.mode === 'unclaimed'
                     ? 'Set Store Admin Passcode'
@@ -666,7 +666,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
               <button
                 type="submit"
                 disabled={unlocking}
-                className="w-full py-2.5 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] text-xs font-medium rounded-md hover:bg-[#332E2A] dark:hover:bg-[#E6DFD5] transition-colors disabled:opacity-60"
+                className="w-full py-2.5 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium rounded-md hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] transition-colors disabled:opacity-60"
               >
                 {unlocking
                   ? 'Verifying...'
@@ -675,9 +675,9 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                     : 'Unlock Admin Panel'}
               </button>
 
-              <p className="text-[11px] text-[#57534E] dark:text-[#B5ABA0] leading-relaxed">
+              <p className="text-[11px] text-[#526075] dark:text-[#94A3B8] leading-relaxed">
                 For production deployments, set{' '}
-                <code className="px-1.5 py-0.5 rounded bg-[#F3EFE9] dark:bg-[#1B1815]">
+                <code className="px-1.5 py-0.5 rounded bg-[#F4F7FC] dark:bg-[#131C2E]">
                   ADMIN_PASSCODE
                 </code>{' '}
                 in Settings → Secrets so your passcode persists across server restarts.
@@ -685,15 +685,15 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
             </form>
           )}
 
-          <div className="pt-3 border-t border-[#E6DFD5] dark:border-[#322C26] flex justify-between items-center text-xs">
+          <div className="pt-3 border-t border-[#E2E8F0] dark:border-[#25344D] flex justify-between items-center text-xs">
             <button
               type="button"
               onClick={() => navigate('/')}
-              className="text-[#7C5C3E] dark:text-[#C7A07A] hover:underline"
+              className="text-[#2370F4] dark:text-[#60A5FA] hover:underline"
             >
               ← Return to Storefront
             </button>
-            <span className="text-[#57534E] dark:text-[#B5ABA0]">Session kept in memory</span>
+            <span className="text-[#526075] dark:text-[#94A3B8]">Session kept in memory</span>
           </div>
         </div>
       </div>
@@ -703,22 +703,22 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10">
       {/* Contextual Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-[#E6DFD5] dark:border-[#322C26]">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-[#E2E8F0] dark:border-[#25344D]">
         <div>
-          <p className="text-xs font-medium text-[#7C5C3E] dark:text-[#C7A07A]">
+          <p className="text-xs font-medium text-[#2370F4] dark:text-[#60A5FA]">
             Store Admin / {activeTabMeta.label}
           </p>
-          <h1 className="font-display text-3xl sm:text-4xl text-[#1C1917] dark:text-[#F5F1EB] mt-1">
+          <h1 className="font-display text-3xl sm:text-4xl text-[#172337] dark:text-[#F8FAFC] mt-1">
             {activeTabMeta.heading}
           </h1>
-          <p className="text-sm text-[#57534E] dark:text-[#B5ABA0] mt-1">
+          <p className="text-sm text-[#526075] dark:text-[#94A3B8] mt-1">
             {activeTabMeta.subtitle}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {overview && (
-            <span className="px-2.5 py-1.5 rounded border border-[#E6DFD5] dark:border-[#322C26] bg-[#F3EFE9] dark:bg-[#1B1815] text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB]">
+            <span className="px-2.5 py-1.5 rounded border border-[#E2E8F0] dark:border-[#25344D] bg-[#F4F7FC] dark:bg-[#131C2E] text-xs font-medium text-[#172337] dark:text-[#F8FAFC]">
               {overview.environment.wooStoreConfigured ? 'Live WooCommerce Store' : 'Sandbox Store Mode'}
             </span>
           )}
@@ -726,7 +726,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
             type="button"
             onClick={handleRefreshActive}
             disabled={isRefreshing}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#E6DFD5] dark:border-[#322C26] bg-white dark:bg-[#221E1A] rounded-md text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB] hover:border-[#7C5C3E] dark:hover:border-[#C7A07A] disabled:opacity-60 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#E2E8F0] dark:border-[#25344D] bg-white dark:bg-[#172337] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA] disabled:opacity-60 whitespace-nowrap"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -734,7 +734,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
           <button
             type="button"
             onClick={() => navigate('/shop')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#E6DFD5] dark:border-[#322C26] bg-white dark:bg-[#221E1A] rounded-md text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB] hover:border-[#7C5C3E] dark:hover:border-[#C7A07A] whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#E2E8F0] dark:border-[#25344D] bg-white dark:bg-[#172337] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA] whitespace-nowrap"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             <span>Storefront</span>
@@ -742,7 +742,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
           <button
             type="button"
             onClick={lockAdminSession}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] rounded-md text-xs font-medium hover:bg-[#332E2A] dark:hover:bg-[#E6DFD5] whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] rounded-md text-xs font-medium hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] whitespace-nowrap"
           >
             <Lock className="w-3.5 h-3.5" />
             <span>Lock Admin</span>
@@ -751,7 +751,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
       </div>
 
       {/* Mobile Tab Bar */}
-      <div className="lg:hidden mt-4 flex overflow-x-auto gap-1.5 pb-2 border-b border-[#E6DFD5] dark:border-[#322C26]">
+      <div className="lg:hidden mt-4 flex overflow-x-auto gap-1.5 pb-2 border-b border-[#E2E8F0] dark:border-[#25344D]">
         {TAB_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
@@ -762,8 +762,8 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
               onClick={() => setActiveTab(item.id)}
               className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                 active
-                  ? 'bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E]'
-                  : 'bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] text-[#57534E] dark:text-[#B5ABA0]'
+                  ? 'bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D]'
+                  : 'bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] text-[#526075] dark:text-[#94A3B8]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -787,8 +787,8 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                   onClick={() => setActiveTab(item.id)}
                   className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-sm transition-colors text-left ${
                     active
-                      ? 'bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] font-medium'
-                      : 'text-[#57534E] dark:text-[#B5ABA0] hover:bg-[#F3EFE9] dark:hover:bg-[#1B1815] hover:text-[#1C1917] dark:hover:text-[#F5F1EB]'
+                      ? 'bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] font-medium'
+                      : 'text-[#526075] dark:text-[#94A3B8] hover:bg-[#F4F7FC] dark:hover:bg-[#131C2E] hover:text-[#172337] dark:hover:text-[#F8FAFC]'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2.5">
@@ -799,8 +799,8 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                     <span
                       className={`px-1.5 py-0.5 rounded text-[11px] tabular-nums ${
                         active
-                          ? 'bg-white/15 dark:bg-black/15 text-[#FAF8F5] dark:text-[#12100E]'
-                          : 'bg-[#F3EFE9] dark:bg-[#1B1815] text-[#57534E] dark:text-[#B5ABA0]'
+                          ? 'bg-white/15 dark:bg-black/15 text-[#FFFFFF] dark:text-[#0B111D]'
+                          : 'bg-[#F4F7FC] dark:bg-[#131C2E] text-[#526075] dark:text-[#94A3B8]'
                       }`}
                     >
                       {overview.metrics.totalOrders}
@@ -810,8 +810,8 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                     <span
                       className={`px-1.5 py-0.5 rounded text-[11px] tabular-nums ${
                         active
-                          ? 'bg-white/15 dark:bg-black/15 text-[#FAF8F5] dark:text-[#12100E]'
-                          : 'bg-[#F3EFE9] dark:bg-[#1B1815] text-[#57534E] dark:text-[#B5ABA0]'
+                          ? 'bg-white/15 dark:bg-black/15 text-[#FFFFFF] dark:text-[#0B111D]'
+                          : 'bg-[#F4F7FC] dark:bg-[#131C2E] text-[#526075] dark:text-[#94A3B8]'
                       }`}
                     >
                       {overview.metrics.totalProducts}
@@ -830,57 +830,57 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
               {overviewLoading && !overview ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 animate-pulse">
                   {[1, 2, 3, 4].map((n) => (
-                    <div key={n} className="h-28 bg-[#F3EFE9] dark:bg-[#1B1815] rounded-xl" />
+                    <div key={n} className="h-28 bg-[#F4F7FC] dark:bg-[#131C2E] rounded-xl" />
                   ))}
                 </div>
               ) : overview ? (
                 <>
                   {/* 4 KPI Cards */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                    <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-5 space-y-1.5">
-                      <p className="text-xs font-medium text-[#57534E] dark:text-[#B5ABA0]">
+                    <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-5 space-y-1.5">
+                      <p className="text-xs font-medium text-[#526075] dark:text-[#94A3B8]">
                         Gross Order Volume
                       </p>
-                      <p className="font-display text-3xl text-[#1C1917] dark:text-[#F5F1EB] tabular-nums">
+                      <p className="font-display text-3xl text-[#172337] dark:text-[#F8FAFC] tabular-nums">
                         {formatPrice(overview.metrics.grossOrderVolumeNgn, 'NGN')}
                       </p>
-                      <p className="text-xs text-[#57534E] dark:text-[#B5ABA0] tabular-nums">
+                      <p className="text-xs text-[#526075] dark:text-[#94A3B8] tabular-nums">
                         Across {overview.metrics.totalOrders} tracked orders
                       </p>
                     </div>
 
-                    <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-5 space-y-1.5">
-                      <p className="text-xs font-medium text-[#57534E] dark:text-[#B5ABA0]">
+                    <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-5 space-y-1.5">
+                      <p className="text-xs font-medium text-[#526075] dark:text-[#94A3B8]">
                         Order Queue
                       </p>
-                      <p className="font-display text-3xl text-[#1C1917] dark:text-[#F5F1EB] tabular-nums">
+                      <p className="font-display text-3xl text-[#172337] dark:text-[#F8FAFC] tabular-nums">
                         {overview.metrics.pendingOrders} Pending
                       </p>
-                      <p className="text-xs text-[#57534E] dark:text-[#B5ABA0] tabular-nums">
+                      <p className="text-xs text-[#526075] dark:text-[#94A3B8] tabular-nums">
                         {overview.metrics.completedOrders} processing or completed
                       </p>
                     </div>
 
-                    <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-5 space-y-1.5">
-                      <p className="text-xs font-medium text-[#57534E] dark:text-[#B5ABA0]">
+                    <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-5 space-y-1.5">
+                      <p className="text-xs font-medium text-[#526075] dark:text-[#94A3B8]">
                         Catalog &amp; Stock
                       </p>
-                      <p className="font-display text-3xl text-[#1C1917] dark:text-[#F5F1EB] tabular-nums">
+                      <p className="font-display text-3xl text-[#172337] dark:text-[#F8FAFC] tabular-nums">
                         {overview.metrics.totalProducts} Products
                       </p>
-                      <p className="text-xs text-[#57534E] dark:text-[#B5ABA0] tabular-nums">
+                      <p className="text-xs text-[#526075] dark:text-[#94A3B8] tabular-nums">
                         {overview.metrics.inStockProducts} in stock · {overview.metrics.outOfStockProducts} out
                       </p>
                     </div>
 
-                    <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-5 space-y-1.5">
-                      <p className="text-xs font-medium text-[#57534E] dark:text-[#B5ABA0]">
+                    <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-5 space-y-1.5">
+                      <p className="text-xs font-medium text-[#526075] dark:text-[#94A3B8]">
                         Store Configuration
                       </p>
-                      <p className="font-display text-3xl text-[#1C1917] dark:text-[#F5F1EB] tabular-nums">
+                      <p className="font-display text-3xl text-[#172337] dark:text-[#F8FAFC] tabular-nums">
                         {overview.metrics.shippingZonesCount} Zones
                       </p>
-                      <p className="text-xs text-[#57534E] dark:text-[#B5ABA0] tabular-nums">
+                      <p className="text-xs text-[#526075] dark:text-[#94A3B8] tabular-nums">
                         {overview.metrics.enabledPaymentMethodsCount} payment channels active
                       </p>
                     </div>
@@ -888,46 +888,46 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
 
                   {/* Connectivity + Cache Strip */}
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                    <div className="lg:col-span-2 bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-5 space-y-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD5] dark:border-[#322C26] pb-3">
-                        <h2 className="font-display text-xl text-[#1C1917] dark:text-[#F5F1EB]">
+                    <div className="lg:col-span-2 bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-5 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] dark:border-[#25344D] pb-3">
+                        <h2 className="font-display text-xl text-[#172337] dark:text-[#F8FAFC]">
                           Store Connectivity
                         </h2>
-                        <span className="text-xs text-[#57534E] dark:text-[#B5ABA0]">
+                        <span className="text-xs text-[#526075] dark:text-[#94A3B8]">
                           Source: {overview.ordersSource === 'woocommerce-rest-api' ? 'WooCommerce REST API' : 'Storefront Ledger'}
                         </span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                        <div className="p-3.5 rounded-lg bg-[#FAF8F5] dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] space-y-1">
-                          <p className="text-[#57534E] dark:text-[#B5ABA0]">Storefront API</p>
-                          <p className="font-medium text-[#1C1917] dark:text-[#F5F1EB]">
+                        <div className="p-3.5 rounded-lg bg-[#FFFFFF] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] space-y-1">
+                          <p className="text-[#526075] dark:text-[#94A3B8]">Storefront API</p>
+                          <p className="font-medium text-[#172337] dark:text-[#F8FAFC]">
                             {overview.environment.wooStoreConfigured ? 'Connected' : 'Local Fixture'}
                           </p>
                         </div>
-                        <div className="p-3.5 rounded-lg bg-[#FAF8F5] dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] space-y-1">
-                          <p className="text-[#57534E] dark:text-[#B5ABA0]">WooCommerce REST Keys</p>
-                          <p className="font-medium text-[#1C1917] dark:text-[#F5F1EB]">
+                        <div className="p-3.5 rounded-lg bg-[#FFFFFF] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] space-y-1">
+                          <p className="text-[#526075] dark:text-[#94A3B8]">WooCommerce REST Keys</p>
+                          <p className="font-medium text-[#172337] dark:text-[#F8FAFC]">
                             {overview.environment.wooRestConfigured ? 'Configured' : 'Store API Bridge Only'}
                           </p>
                         </div>
-                        <div className="p-3.5 rounded-lg bg-[#FAF8F5] dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] space-y-1">
-                          <p className="text-[#57534E] dark:text-[#B5ABA0]">Nomba Online Gateway</p>
-                          <p className="font-medium text-[#1C1917] dark:text-[#F5F1EB]">
+                        <div className="p-3.5 rounded-lg bg-[#FFFFFF] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] space-y-1">
+                          <p className="text-[#526075] dark:text-[#94A3B8]">Nomba Online Gateway</p>
+                          <p className="font-medium text-[#172337] dark:text-[#F8FAFC]">
                             {overview.environment.nombaConfigured ? 'Configured' : 'Env Secrets Needed'}
                           </p>
                         </div>
                       </div>
                     </div>
 
-                    <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-5 flex flex-col justify-between gap-4">
+                    <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-5 flex flex-col justify-between gap-4">
                       <div>
-                        <p className="text-xs font-medium text-[#57534E] dark:text-[#B5ABA0]">
+                        <p className="text-xs font-medium text-[#526075] dark:text-[#94A3B8]">
                           Catalog Speed Cache
                         </p>
-                        <p className="font-display text-2xl text-[#1C1917] dark:text-[#F5F1EB] mt-1 tabular-nums">
+                        <p className="font-display text-2xl text-[#172337] dark:text-[#F8FAFC] mt-1 tabular-nums">
                           {overview.cache.size} / {overview.cache.maxEntries} Entries
                         </p>
-                        <p className="text-xs text-[#57534E] dark:text-[#B5ABA0] mt-1">
+                        <p className="text-xs text-[#526075] dark:text-[#94A3B8] mt-1">
                           Clear after remote WooCommerce catalog edits.
                         </p>
                       </div>
@@ -935,7 +935,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                         type="button"
                         onClick={handleFlushCaches}
                         disabled={flushingCache}
-                        className="w-full py-2 px-3 border border-[#E6DFD5] dark:border-[#322C26] bg-[#FAF8F5] dark:bg-[#1B1815] rounded-md text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB] hover:border-[#7C5C3E] dark:hover:border-[#C7A07A] disabled:opacity-60"
+                        className="w-full py-2 px-3 border border-[#E2E8F0] dark:border-[#25344D] bg-[#FFFFFF] dark:bg-[#131C2E] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA] disabled:opacity-60"
                       >
                         {flushingCache ? 'Flushing Caches...' : 'Flush Server & Browser Cache'}
                       </button>
@@ -943,29 +943,29 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                   </div>
 
                   {/* Recent Orders */}
-                  <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl overflow-hidden">
-                    <div className="px-5 py-4 border-b border-[#E6DFD5] dark:border-[#322C26] flex items-center justify-between gap-3">
-                      <h2 className="font-display text-xl text-[#1C1917] dark:text-[#F5F1EB]">
+                  <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl overflow-hidden">
+                    <div className="px-5 py-4 border-b border-[#E2E8F0] dark:border-[#25344D] flex items-center justify-between gap-3">
+                      <h2 className="font-display text-xl text-[#172337] dark:text-[#F8FAFC]">
                         Recent Orders
                       </h2>
                       <button
                         type="button"
                         onClick={() => setActiveTab('orders')}
-                        className="text-xs font-medium text-[#7C5C3E] dark:text-[#C7A07A] hover:underline"
+                        className="text-xs font-medium text-[#2370F4] dark:text-[#60A5FA] hover:underline"
                       >
                         Open Full Order Ledger →
                       </button>
                     </div>
 
                     {overview.recentOrders.length === 0 ? (
-                      <div className="p-8 text-center text-sm text-[#57534E] dark:text-[#B5ABA0]">
+                      <div className="p-8 text-center text-sm text-[#526075] dark:text-[#94A3B8]">
                         No orders recorded in the current storefront session yet.
                       </div>
                     ) : (
                       <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse text-sm">
                           <thead>
-                            <tr className="border-b border-[#E6DFD5] dark:border-[#322C26] text-xs text-[#57534E] dark:text-[#B5ABA0] bg-[#FAF8F5] dark:bg-[#1B1815]">
+                            <tr className="border-b border-[#E2E8F0] dark:border-[#25344D] text-xs text-[#526075] dark:text-[#94A3B8] bg-[#FFFFFF] dark:bg-[#131C2E]">
                               <th className="py-3 px-4 font-medium">Order</th>
                               <th className="py-3 px-4 font-medium">Customer</th>
                               <th className="py-3 px-4 font-medium">Channel</th>
@@ -973,7 +973,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                               <th className="py-3 px-4 font-medium text-right">Total</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-[#E6DFD5] dark:divide-[#322C26]">
+                          <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#25344D]">
                             {overview.recentOrders.map((ord) => (
                               <tr
                                 key={ord.id}
@@ -981,15 +981,15 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                                   setActiveTab('orders');
                                   openOrderInspector(ord);
                                 }}
-                                className="hover:bg-[#FAF8F5] dark:hover:bg-[#1B1815] cursor-pointer transition-colors"
+                                className="hover:bg-[#FFFFFF] dark:hover:bg-[#131C2E] cursor-pointer transition-colors"
                               >
-                                <td className="py-3 px-4 font-medium text-[#1C1917] dark:text-[#F5F1EB] tabular-nums">
+                                <td className="py-3 px-4 font-medium text-[#172337] dark:text-[#F8FAFC] tabular-nums">
                                   #{ord.number}
                                 </td>
-                                <td className="py-3 px-4 text-[#57534E] dark:text-[#B5ABA0]">
+                                <td className="py-3 px-4 text-[#526075] dark:text-[#94A3B8]">
                                   {ord.billing.first_name} {ord.billing.last_name}
                                 </td>
-                                <td className="py-3 px-4 text-xs text-[#57534E] dark:text-[#B5ABA0]">
+                                <td className="py-3 px-4 text-xs text-[#526075] dark:text-[#94A3B8]">
                                   {ord.payment_method_title}
                                 </td>
                                 <td className="py-3 px-4">
@@ -1001,7 +1001,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                                     {formatOrderStatus(ord.status)}
                                   </span>
                                 </td>
-                                <td className="py-3 px-4 text-right font-medium text-[#1C1917] dark:text-[#F5F1EB] tabular-nums">
+                                <td className="py-3 px-4 text-right font-medium text-[#172337] dark:text-[#F8FAFC] tabular-nums">
                                   {formatPrice(ord.total, ord.currency)}
                                 </td>
                               </tr>
@@ -1028,8 +1028,8 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                       onClick={() => setOrderStatusFilter(f.value)}
                       className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                         orderStatusFilter === f.value
-                          ? 'bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E]'
-                          : 'bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] text-[#57534E] dark:text-[#B5ABA0] hover:border-[#7C5C3E] dark:hover:border-[#C7A07A]'
+                          ? 'bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D]'
+                          : 'bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] text-[#526075] dark:text-[#94A3B8] hover:border-[#2370F4] dark:hover:border-[#60A5FA]'
                       }`}
                     >
                       {f.label}
@@ -1049,8 +1049,8 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                 </div>
               </div>
 
-              <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl overflow-hidden">
-                <div className="px-5 py-3 border-b border-[#E6DFD5] dark:border-[#322C26] flex items-center justify-between text-xs text-[#57534E] dark:text-[#B5ABA0]">
+              <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl overflow-hidden">
+                <div className="px-5 py-3 border-b border-[#E2E8F0] dark:border-[#25344D] flex items-center justify-between text-xs text-[#526075] dark:text-[#94A3B8]">
                   <span className="tabular-nums">{orders.length} orders displayed</span>
                   <span>
                     Source:{' '}
@@ -1061,18 +1061,18 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                 </div>
 
                 {ordersLoading ? (
-                  <div className="p-8 text-center text-sm text-[#57534E] dark:text-[#B5ABA0]">
+                  <div className="p-8 text-center text-sm text-[#526075] dark:text-[#94A3B8]">
                     Loading orders...
                   </div>
                 ) : orders.length === 0 ? (
-                  <div className="p-10 text-center text-sm text-[#57534E] dark:text-[#B5ABA0]">
+                  <div className="p-10 text-center text-sm text-[#526075] dark:text-[#94A3B8]">
                     No orders match the current filter.
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-sm">
                       <thead>
-                        <tr className="border-b border-[#E6DFD5] dark:border-[#322C26] text-xs text-[#57534E] dark:text-[#B5ABA0] bg-[#FAF8F5] dark:bg-[#1B1815]">
+                        <tr className="border-b border-[#E2E8F0] dark:border-[#25344D] text-xs text-[#526075] dark:text-[#94A3B8] bg-[#FFFFFF] dark:bg-[#131C2E]">
                           <th className="py-3 px-4 font-medium">Order #</th>
                           <th className="py-3 px-4 font-medium">Customer</th>
                           <th className="py-3 px-4 font-medium">Date</th>
@@ -1082,32 +1082,32 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                           <th className="py-3 px-4 font-medium text-right">Action</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E6DFD5] dark:divide-[#322C26]">
+                      <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#25344D]">
                         {orders.map((ord) => (
                           <tr
                             key={ord.id}
-                            className="hover:bg-[#FAF8F5] dark:hover:bg-[#1B1815] transition-colors"
+                            className="hover:bg-[#FFFFFF] dark:hover:bg-[#131C2E] transition-colors"
                           >
-                            <td className="py-3.5 px-4 font-medium text-[#1C1917] dark:text-[#F5F1EB] tabular-nums">
+                            <td className="py-3.5 px-4 font-medium text-[#172337] dark:text-[#F8FAFC] tabular-nums">
                               #{ord.number}
                             </td>
                             <td className="py-3.5 px-4">
-                              <p className="text-[#1C1917] dark:text-[#F5F1EB] font-medium">
+                              <p className="text-[#172337] dark:text-[#F8FAFC] font-medium">
                                 {ord.billing.first_name} {ord.billing.last_name}
                               </p>
-                              <p className="text-xs text-[#57534E] dark:text-[#B5ABA0]">
+                              <p className="text-xs text-[#526075] dark:text-[#94A3B8]">
                                 {ord.billing.email || ord.billing.city}
                               </p>
                             </td>
-                            <td className="py-3.5 px-4 text-xs text-[#57534E] dark:text-[#B5ABA0] tabular-nums">
+                            <td className="py-3.5 px-4 text-xs text-[#526075] dark:text-[#94A3B8] tabular-nums">
                               {formatDateShort(ord.date_created)}
                             </td>
                             <td className="py-3.5 px-4">
-                              <p className="text-xs text-[#1C1917] dark:text-[#F5F1EB]">
+                              <p className="text-xs text-[#172337] dark:text-[#F8FAFC]">
                                 {ord.payment_method_title}
                               </p>
                               {ord.transaction_id && (
-                                <p className="text-[11px] text-[#57534E] dark:text-[#B5ABA0] tabular-nums">
+                                <p className="text-[11px] text-[#526075] dark:text-[#94A3B8] tabular-nums">
                                   Ref: {ord.transaction_id}
                                 </p>
                               )}
@@ -1121,14 +1121,14 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                                 {formatOrderStatus(ord.status)}
                               </span>
                             </td>
-                            <td className="py-3.5 px-4 text-right font-medium text-[#1C1917] dark:text-[#F5F1EB] tabular-nums">
+                            <td className="py-3.5 px-4 text-right font-medium text-[#172337] dark:text-[#F8FAFC] tabular-nums">
                               {formatPrice(ord.total, ord.currency)}
                             </td>
                             <td className="py-3.5 px-4 text-right">
                               <button
                                 type="button"
                                 onClick={() => openOrderInspector(ord)}
-                                className="px-3 py-1.5 border border-[#E6DFD5] dark:border-[#322C26] rounded-md text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB] hover:border-[#7C5C3E] dark:hover:border-[#C7A07A]"
+                                className="px-3 py-1.5 border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA]"
                               >
                                 Inspect
                               </button>
@@ -1146,7 +1146,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
           {/* CATALOG & INVENTORY TAB */}
           {activeTab === 'catalog' && (
             <div className="space-y-5">
-              <div className="bg-[#F3EFE9] dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] rounded-lg px-4 py-3 text-xs text-[#57534E] dark:text-[#B5ABA0]">
+              <div className="bg-[#F4F7FC] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg px-4 py-3 text-xs text-[#526075] dark:text-[#94A3B8]">
                 {wooRestConfigured
                   ? 'WooCommerce REST API keys are active: price, stock, and featured edits sync directly to WooCommerce and clear server cache.'
                   : 'WooCommerce Store API bridge mode: edits take effect immediately as storefront runtime overrides and refresh the client cache.'}
@@ -1167,7 +1167,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                   aria-label="Filter catalog by category"
                   value={productCategoryFilter}
                   onChange={(e) => setProductCategoryFilter(e.target.value)}
-                  className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-md px-3.5 py-2 text-sm text-[#1C1917] dark:text-[#F5F1EB]"
+                  className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-md px-3.5 py-2 text-sm text-[#172337] dark:text-[#F8FAFC]"
                 >
                   <option value="">All Categories</option>
                   {categories.map((cat) => (
@@ -1178,20 +1178,20 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                 </select>
               </div>
 
-              <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl overflow-hidden">
+              <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl overflow-hidden">
                 {productsLoading ? (
-                  <div className="p-8 text-center text-sm text-[#57534E] dark:text-[#B5ABA0]">
+                  <div className="p-8 text-center text-sm text-[#526075] dark:text-[#94A3B8]">
                     Loading product catalog...
                   </div>
                 ) : products.length === 0 ? (
-                  <div className="p-8 text-center text-sm text-[#57534E] dark:text-[#B5ABA0]">
+                  <div className="p-8 text-center text-sm text-[#526075] dark:text-[#94A3B8]">
                     No products matched your search.
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-sm">
                       <thead>
-                        <tr className="border-b border-[#E6DFD5] dark:border-[#322C26] text-xs text-[#57534E] dark:text-[#B5ABA0] bg-[#FAF8F5] dark:bg-[#1B1815]">
+                        <tr className="border-b border-[#E2E8F0] dark:border-[#25344D] text-xs text-[#526075] dark:text-[#94A3B8] bg-[#FFFFFF] dark:bg-[#131C2E]">
                           <th className="py-3 px-4 font-medium">Product</th>
                           <th className="py-3 px-4 font-medium">Category</th>
                           <th className="py-3 px-4 font-medium">Stock</th>
@@ -1200,30 +1200,30 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                           <th className="py-3 px-4 font-medium text-right">Edit</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E6DFD5] dark:divide-[#322C26]">
+                      <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#25344D]">
                         {products.map((prod) => (
                           <tr
                             key={prod.id}
-                            className="hover:bg-[#FAF8F5] dark:hover:bg-[#1B1815] transition-colors"
+                            className="hover:bg-[#FFFFFF] dark:hover:bg-[#131C2E] transition-colors"
                           >
                             <td className="py-3 px-4">
                               <div className="flex items-center gap-3">
                                 <img
                                   src={prod.images[0]?.src || '/pwa-192x192.png'}
                                   alt={prod.name}
-                                  className="w-10 h-10 rounded object-cover bg-[#F3EFE9] dark:bg-[#1B1815] shrink-0"
+                                  className="w-10 h-10 rounded object-cover bg-[#F4F7FC] dark:bg-[#131C2E] shrink-0"
                                 />
                                 <div className="min-w-0">
-                                  <p className="font-medium text-[#1C1917] dark:text-[#F5F1EB] truncate max-w-xs">
+                                  <p className="font-medium text-[#172337] dark:text-[#F8FAFC] truncate max-w-xs">
                                     {prod.name}
                                   </p>
-                                  <p className="text-xs text-[#57534E] dark:text-[#B5ABA0] tabular-nums">
+                                  <p className="text-xs text-[#526075] dark:text-[#94A3B8] tabular-nums">
                                     {prod.sku || `ID #${prod.id}`}
                                   </p>
                                 </div>
                               </div>
                             </td>
-                            <td className="py-3 px-4 text-xs text-[#57534E] dark:text-[#B5ABA0]">
+                            <td className="py-3 px-4 text-xs text-[#526075] dark:text-[#94A3B8]">
                               {prod.categories[0]?.name || 'Uncategorized'}
                             </td>
                             <td className="py-3 px-4">
@@ -1240,14 +1240,14 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                                       : 'Backorder'}
                                 </span>
                                 {prod.stock_quantity !== null && prod.stock_quantity !== undefined && (
-                                  <span className="text-xs text-[#57534E] dark:text-[#B5ABA0] tabular-nums">
+                                  <span className="text-xs text-[#526075] dark:text-[#94A3B8] tabular-nums">
                                     ({prod.stock_quantity})
                                   </span>
                                 )}
                               </div>
                             </td>
                             <td className="py-3 px-4 tabular-nums">
-                              <span className="font-medium text-[#1C1917] dark:text-[#F5F1EB]">
+                              <span className="font-medium text-[#172337] dark:text-[#F8FAFC]">
                                 {formatPrice(prod.price, 'NGN')}
                               </span>
                               {prod.on_sale && prod.regular_price && (
@@ -1256,14 +1256,14 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                                 </span>
                               )}
                             </td>
-                            <td className="py-3 px-4 text-xs text-[#57534E] dark:text-[#B5ABA0]">
+                            <td className="py-3 px-4 text-xs text-[#526075] dark:text-[#94A3B8]">
                               {prod.featured ? 'Featured' : 'Standard'}
                             </td>
                             <td className="py-3 px-4 text-right">
                               <button
                                 type="button"
                                 onClick={() => openProductEditor(prod)}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#E6DFD5] dark:border-[#322C26] rounded-md text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB] hover:border-[#7C5C3E] dark:hover:border-[#C7A07A]"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA]"
                               >
                                 <Pencil className="w-3 h-3" />
                                 <span>Edit</span>
@@ -1300,8 +1300,8 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                     onClick={() => setReviewFilter(f.value)}
                     className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                       reviewFilter === f.value
-                        ? 'bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E]'
-                        : 'bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] text-[#57534E] dark:text-[#B5ABA0] hover:border-[#7C5C3E] dark:hover:border-[#C7A07A]'
+                        ? 'bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D]'
+                        : 'bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] text-[#526075] dark:text-[#94A3B8] hover:border-[#2370F4] dark:hover:border-[#60A5FA]'
                     }`}
                   >
                     {f.label}
@@ -1310,11 +1310,11 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
               </div>
 
               {reviewsLoading ? (
-                <div className="p-8 bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl text-center text-sm text-[#57534E] dark:text-[#B5ABA0]">
+                <div className="p-8 bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl text-center text-sm text-[#526075] dark:text-[#94A3B8]">
                   Loading customer reviews...
                 </div>
               ) : reviews.length === 0 ? (
-                <div className="p-10 bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl text-center text-sm text-[#57534E] dark:text-[#B5ABA0]">
+                <div className="p-10 bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl text-center text-sm text-[#526075] dark:text-[#94A3B8]">
                   No customer reviews found in this moderation view.
                 </div>
               ) : (
@@ -1322,11 +1322,11 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                   {reviews.map((rev) => (
                     <div
                       key={rev.id}
-                      className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-5 flex flex-col md:flex-row md:items-start justify-between gap-4"
+                      className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-5 flex flex-col md:flex-row md:items-start justify-between gap-4"
                     >
                       <div className="space-y-2 flex-1">
                         <div className="flex flex-wrap items-center gap-2.5">
-                          <span className="font-medium text-sm text-[#1C1917] dark:text-[#F5F1EB]">
+                          <span className="font-medium text-sm text-[#172337] dark:text-[#F8FAFC]">
                             {rev.reviewer}
                           </span>
                           <span
@@ -1337,17 +1337,17 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                             {rev.status.toUpperCase()}
                           </span>
                           {rev.verified && (
-                            <span className="text-[11px] text-[#7C5C3E] dark:text-[#C7A07A] font-medium">
+                            <span className="text-[11px] text-[#2370F4] dark:text-[#60A5FA] font-medium">
                               Verified Buyer
                             </span>
                           )}
-                          <span className="text-xs text-[#57534E] dark:text-[#B5ABA0] tabular-nums">
+                          <span className="text-xs text-[#526075] dark:text-[#94A3B8] tabular-nums">
                             {formatDateShort(rev.date_created)}
                           </span>
                         </div>
 
                         <div className="flex items-center gap-2">
-                          <div className="flex items-center gap-0.5 text-[#7C5C3E] dark:text-[#C7A07A]">
+                          <div className="flex items-center gap-0.5 text-[#2370F4] dark:text-[#60A5FA]">
                             {[1, 2, 3, 4, 5].map((n) => (
                               <Star
                                 key={n}
@@ -1358,13 +1358,13 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                             ))}
                           </div>
                           {rev.product_name && (
-                            <span className="text-xs text-[#57534E] dark:text-[#B5ABA0]">
+                            <span className="text-xs text-[#526075] dark:text-[#94A3B8]">
                               on {rev.product_name}
                             </span>
                           )}
                         </div>
 
-                        <p className="text-sm text-[#1C1917] dark:text-[#F5F1EB] leading-relaxed">
+                        <p className="text-sm text-[#172337] dark:text-[#F8FAFC] leading-relaxed">
                           {rev.review}
                         </p>
                       </div>
@@ -1374,7 +1374,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                           type="button"
                           disabled={moderatingId === rev.id || rev.status === 'approved'}
                           onClick={() => handleModerateReview(rev.id, 'approved')}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#E6DFD5] dark:border-[#322C26] rounded-md text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB] hover:border-[#7C5C3E] disabled:opacity-45"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] disabled:opacity-45"
                         >
                           <Check className="w-3.5 h-3.5" />
                           <span>Approve</span>
@@ -1383,7 +1383,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                           type="button"
                           disabled={moderatingId === rev.id || rev.status === 'hold'}
                           onClick={() => handleModerateReview(rev.id, 'hold')}
-                          className="px-3 py-1.5 border border-[#E6DFD5] dark:border-[#322C26] rounded-md text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] hover:text-[#1C1917] dark:hover:text-[#F5F1EB] disabled:opacity-45"
+                          className="px-3 py-1.5 border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-xs font-medium text-[#526075] dark:text-[#94A3B8] hover:text-[#172337] dark:hover:text-[#F8FAFC] disabled:opacity-45"
                         >
                           Hold
                         </button>
@@ -1391,7 +1391,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                           type="button"
                           disabled={moderatingId === rev.id || rev.status === 'trash'}
                           onClick={() => handleModerateReview(rev.id, 'trash')}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#E6DFD5] dark:border-[#322C26] rounded-md text-xs font-medium text-[#991B1B] dark:text-[#FCA5A5] hover:border-[#991B1B] disabled:opacity-45"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-xs font-medium text-[#991B1B] dark:text-[#FCA5A5] hover:border-[#991B1B] disabled:opacity-45"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>Remove</span>
@@ -1408,13 +1408,13 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
           {activeTab === 'system' && (
             <div className="space-y-6">
               {/* Live Integration Diagnostics */}
-              <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6DFD5] dark:border-[#322C26] pb-3">
+              <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-[#25344D] pb-3">
                   <div>
-                    <h2 className="font-display text-xl text-[#1C1917] dark:text-[#F5F1EB]">
+                    <h2 className="font-display text-xl text-[#172337] dark:text-[#F8FAFC]">
                       WooCommerce &amp; Nomba Diagnostics
                     </h2>
-                    <p className="text-xs text-[#57534E] dark:text-[#B5ABA0]">
+                    <p className="text-xs text-[#526075] dark:text-[#94A3B8]">
                       Server-side credential and endpoint checks (secret keys remain strictly on the server).
                     </p>
                   </div>
@@ -1422,7 +1422,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                     type="button"
                     onClick={() => void loadDiagnostics()}
                     disabled={diagnosticsLoading}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#E6DFD5] dark:border-[#322C26] bg-[#FAF8F5] dark:bg-[#1B1815] rounded-md text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB] hover:border-[#7C5C3E] disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#E2E8F0] dark:border-[#25344D] bg-[#FFFFFF] dark:bg-[#131C2E] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] disabled:opacity-60"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${diagnosticsLoading ? 'animate-spin' : ''}`} />
                     <span>{diagnosticsLoading ? 'Checking...' : 'Re-check Diagnostics'}</span>
@@ -1431,38 +1431,38 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
 
                 {diagnostics ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="p-4 rounded-lg bg-[#FAF8F5] dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] space-y-2.5 text-xs">
+                    <div className="p-4 rounded-lg bg-[#FFFFFF] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] space-y-2.5 text-xs">
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-sm text-[#1C1917] dark:text-[#F5F1EB]">
+                        <span className="font-semibold text-sm text-[#172337] dark:text-[#F8FAFC]">
                           WooCommerce Store
                         </span>
                         {diagnostics.woocommerce.reachable ? (
                           <CheckCircle2 className="w-4 h-4 text-[#166534] dark:text-[#86EFAC]" />
                         ) : (
-                          <AlertTriangle className="w-4 h-4 text-[#7C5C3E] dark:text-[#C7A07A]" />
+                          <AlertTriangle className="w-4 h-4 text-[#2370F4] dark:text-[#60A5FA]" />
                         )}
                       </div>
-                      <div className="flex justify-between text-[#57534E] dark:text-[#B5ABA0]">
+                      <div className="flex justify-between text-[#526075] dark:text-[#94A3B8]">
                         <span>Operating Mode</span>
-                        <span className="font-medium text-[#1C1917] dark:text-[#F5F1EB]">
+                        <span className="font-medium text-[#172337] dark:text-[#F8FAFC]">
                           {diagnostics.mode === 'live' ? 'Live WooCommerce' : 'Sandbox Fixture'}
                         </span>
                       </div>
-                      <div className="flex justify-between text-[#57534E] dark:text-[#B5ABA0]">
+                      <div className="flex justify-between text-[#526075] dark:text-[#94A3B8]">
                         <span>WOOCOMMERCE_STORE_URL</span>
-                        <span className="font-medium text-[#1C1917] dark:text-[#F5F1EB]">
+                        <span className="font-medium text-[#172337] dark:text-[#F8FAFC]">
                           {diagnostics.woocommerce.storeUrlConfigured ? 'Configured' : 'Missing'}
                         </span>
                       </div>
-                      <div className="flex justify-between text-[#57534E] dark:text-[#B5ABA0]">
+                      <div className="flex justify-between text-[#526075] dark:text-[#94A3B8]">
                         <span>REST API Keys</span>
-                        <span className="font-medium text-[#1C1917] dark:text-[#F5F1EB]">
+                        <span className="font-medium text-[#172337] dark:text-[#F8FAFC]">
                           {diagnostics.woocommerce.restApiConfigured ? 'Configured' : 'Bridge Only'}
                         </span>
                       </div>
-                      <div className="flex justify-between text-[#57534E] dark:text-[#B5ABA0]">
+                      <div className="flex justify-between text-[#526075] dark:text-[#94A3B8]">
                         <span>WordPress Auth</span>
-                        <span className="font-medium text-[#1C1917] dark:text-[#F5F1EB]">
+                        <span className="font-medium text-[#172337] dark:text-[#F8FAFC]">
                           {diagnostics.wordpressAuth.method}
                         </span>
                       </div>
@@ -1476,55 +1476,55 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                       )}
                     </div>
 
-                    <div className="p-4 rounded-lg bg-[#FAF8F5] dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] space-y-2.5 text-xs">
+                    <div className="p-4 rounded-lg bg-[#FFFFFF] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] space-y-2.5 text-xs">
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-sm text-[#1C1917] dark:text-[#F5F1EB]">
+                        <span className="font-semibold text-sm text-[#172337] dark:text-[#F8FAFC]">
                           Nomba &amp; Webhooks
                         </span>
                         {diagnostics.nomba.configured ? (
                           <CheckCircle2 className="w-4 h-4 text-[#166534] dark:text-[#86EFAC]" />
                         ) : (
-                          <AlertTriangle className="w-4 h-4 text-[#7C5C3E] dark:text-[#C7A07A]" />
+                          <AlertTriangle className="w-4 h-4 text-[#2370F4] dark:text-[#60A5FA]" />
                         )}
                       </div>
-                      <div className="flex justify-between text-[#57534E] dark:text-[#B5ABA0]">
+                      <div className="flex justify-between text-[#526075] dark:text-[#94A3B8]">
                         <span>Nomba Bridge Mode</span>
-                        <span className="font-medium text-[#1C1917] dark:text-[#F5F1EB]">
+                        <span className="font-medium text-[#172337] dark:text-[#F8FAFC]">
                           {diagnostics.nomba.bridgeMode}
                         </span>
                       </div>
-                      <div className="flex justify-between text-[#57534E] dark:text-[#B5ABA0]">
+                      <div className="flex justify-between text-[#526075] dark:text-[#94A3B8]">
                         <span>Nomba Gateway Secrets</span>
-                        <span className="font-medium text-[#1C1917] dark:text-[#F5F1EB]">
+                        <span className="font-medium text-[#172337] dark:text-[#F8FAFC]">
                           {diagnostics.nomba.configured ? 'Configured' : 'Pending'}
                         </span>
                       </div>
-                      <div className="flex justify-between text-[#57534E] dark:text-[#B5ABA0]">
+                      <div className="flex justify-between text-[#526075] dark:text-[#94A3B8]">
                         <span>Webhook Signing Secret</span>
-                        <span className="font-medium text-[#1C1917] dark:text-[#F5F1EB]">
+                        <span className="font-medium text-[#172337] dark:text-[#F8FAFC]">
                           {diagnostics.webhooks.secretConfigured ? 'Configured' : 'Not Set'}
                         </span>
                       </div>
                       {diagnostics.nomba.missingVariables.length > 0 && (
-                        <p className="pt-1 font-mono text-[11px] text-[#7C5C3E] dark:text-[#C7A07A]">
+                        <p className="pt-1 font-mono text-[11px] text-[#2370F4] dark:text-[#60A5FA]">
                           Missing: {diagnostics.nomba.missingVariables.join(', ')}
                         </p>
                       )}
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-[#57534E] dark:text-[#B5ABA0]">
+                  <p className="text-xs text-[#526075] dark:text-[#94A3B8]">
                     Loading server diagnostics...
                   </p>
                 )}
               </div>
 
-              <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
-                  <h2 className="font-display text-xl text-[#1C1917] dark:text-[#F5F1EB]">
+                  <h2 className="font-display text-xl text-[#172337] dark:text-[#F8FAFC]">
                     Server &amp; Browser Memory Cache
                   </h2>
-                  <p className="text-sm text-[#57534E] dark:text-[#B5ABA0] tabular-nums">
+                  <p className="text-sm text-[#526075] dark:text-[#94A3B8] tabular-nums">
                     {overview
                       ? `${overview.cache.size} of ${overview.cache.maxEntries} server entries active`
                       : 'Inspecting cache occupancy'}
@@ -1535,18 +1535,18 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                   type="button"
                   onClick={handleFlushCaches}
                   disabled={flushingCache}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] text-xs font-medium rounded-md hover:bg-[#332E2A] dark:hover:bg-[#E6DFD5] disabled:opacity-60 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium rounded-md hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] disabled:opacity-60 whitespace-nowrap shrink-0"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${flushingCache ? 'animate-spin' : ''}`} />
                   <span>{flushingCache ? 'Flushing...' : 'Flush All Caches'}</span>
                 </button>
               </div>
 
-              <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-6 space-y-4">
-                <h2 className="font-display text-xl text-[#1C1917] dark:text-[#F5F1EB]">
+              <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-6 space-y-4">
+                <h2 className="font-display text-xl text-[#172337] dark:text-[#F8FAFC]">
                   Signed Webhook Endpoints
                 </h2>
-                <p className="text-xs text-[#57534E] dark:text-[#B5ABA0]">
+                <p className="text-xs text-[#526075] dark:text-[#94A3B8]">
                   Register these URLs in WooCommerce and your Nomba merchant dashboard for automatic
                   order settlement and catalog cache invalidation.
                 </p>
@@ -1568,20 +1568,20 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                   ].map((wh) => (
                     <div
                       key={wh.label}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-lg bg-[#FAF8F5] dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26]"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-lg bg-[#FFFFFF] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D]"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB]">
+                        <p className="text-xs font-medium text-[#172337] dark:text-[#F8FAFC]">
                           {wh.label}
                         </p>
-                        <p className="text-xs text-[#57534E] dark:text-[#B5ABA0] truncate font-mono">
+                        <p className="text-xs text-[#526075] dark:text-[#94A3B8] truncate font-mono">
                           {wh.url}
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleCopyText(wh.label, wh.url)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#E6DFD5] dark:border-[#322C26] bg-white dark:bg-[#221E1A] rounded-md text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB] hover:border-[#7C5C3E] shrink-0"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#E2E8F0] dark:border-[#25344D] bg-white dark:bg-[#172337] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] shrink-0"
                       >
                         {copiedWebhook === wh.label ? (
                           <Check className="w-3.5 h-3.5 text-[#166534] dark:text-[#86EFAC]" />
@@ -1595,20 +1595,20 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                 </div>
               </div>
 
-              <div className="bg-[#F3EFE9] dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-6 space-y-3 text-xs text-[#57534E] dark:text-[#B5ABA0] leading-relaxed">
-                <h3 className="font-display text-lg text-[#1C1917] dark:text-[#F5F1EB]">
+              <div className="bg-[#F4F7FC] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-6 space-y-3 text-xs text-[#526075] dark:text-[#94A3B8] leading-relaxed">
+                <h3 className="font-display text-lg text-[#172337] dark:text-[#F8FAFC]">
                   Deployment Secrets Checklist
                 </h3>
                 <p>
-                  Configure <code className="text-[#1C1917] dark:text-[#F5F1EB]">ADMIN_PASSCODE</code>,{' '}
-                  <code className="text-[#1C1917] dark:text-[#F5F1EB]">WOOCOMMERCE_CONSUMER_KEY</code>,{' '}
-                  <code className="text-[#1C1917] dark:text-[#F5F1EB]">WOOCOMMERCE_CONSUMER_SECRET</code>,{' '}
-                  <code className="text-[#1C1917] dark:text-[#F5F1EB]">NOMBA_CLIENT_ID</code>,{' '}
-                  <code className="text-[#1C1917] dark:text-[#F5F1EB]">NOMBA_SECRET_KEY</code>,{' '}
-                  <code className="text-[#1C1917] dark:text-[#F5F1EB]">NOMBA_ACCOUNT_ID</code>, and{' '}
-                  <code className="text-[#1C1917] dark:text-[#F5F1EB]">WOOCOMMERCE_WEBHOOK_SECRET</code>{' '}
+                  Configure <code className="text-[#172337] dark:text-[#F8FAFC]">ADMIN_PASSCODE</code>,{' '}
+                  <code className="text-[#172337] dark:text-[#F8FAFC]">WOOCOMMERCE_CONSUMER_KEY</code>,{' '}
+                  <code className="text-[#172337] dark:text-[#F8FAFC]">WOOCOMMERCE_CONSUMER_SECRET</code>,{' '}
+                  <code className="text-[#172337] dark:text-[#F8FAFC]">NOMBA_CLIENT_ID</code>,{' '}
+                  <code className="text-[#172337] dark:text-[#F8FAFC]">NOMBA_SECRET_KEY</code>,{' '}
+                  <code className="text-[#172337] dark:text-[#F8FAFC]">NOMBA_ACCOUNT_ID</code>, and{' '}
+                  <code className="text-[#172337] dark:text-[#F8FAFC]">WOOCOMMERCE_WEBHOOK_SECRET</code>{' '}
                   in Settings → Secrets. Never prefix private API secrets with{' '}
-                  <code className="text-[#1C1917] dark:text-[#F5F1EB]">VITE_</code>.
+                  <code className="text-[#172337] dark:text-[#F8FAFC]">VITE_</code>.
                 </p>
               </div>
 
@@ -1634,12 +1634,12 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                     key={card.tab}
                     type="button"
                     onClick={() => setActiveTab(card.tab)}
-                    className="text-left bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-5 space-y-1.5 hover:border-[#7C5C3E] dark:hover:border-[#C7A07A] transition-colors"
+                    className="text-left bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-5 space-y-1.5 hover:border-[#2370F4] dark:hover:border-[#60A5FA] transition-colors"
                   >
-                    <p className="font-medium text-sm text-[#1C1917] dark:text-[#F5F1EB]">
+                    <p className="font-medium text-sm text-[#172337] dark:text-[#F8FAFC]">
                       {card.title} →
                     </p>
-                    <p className="text-xs text-[#57534E] dark:text-[#B5ABA0]">{card.desc}</p>
+                    <p className="text-xs text-[#526075] dark:text-[#94A3B8]">{card.desc}</p>
                   </button>
                 ))}
               </div>
@@ -1658,19 +1658,19 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
           onClick={() => setSelectedOrder(null)}
         >
           <div
-            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-[#FAF8F5] dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-6 space-y-5 shadow-2xl"
+            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-[#FFFFFF] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-6 space-y-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-4 border-b border-[#E6DFD5] dark:border-[#322C26] pb-4">
+            <div className="flex items-start justify-between gap-4 border-b border-[#E2E8F0] dark:border-[#25344D] pb-4">
               <div>
-                <p className="text-xs text-[#7C5C3E] dark:text-[#C7A07A]">Order Inspector</p>
+                <p className="text-xs text-[#2370F4] dark:text-[#60A5FA]">Order Inspector</p>
                 <h2
                   id="order-inspector-title"
-                  className="font-display text-2xl text-[#1C1917] dark:text-[#F5F1EB] tabular-nums"
+                  className="font-display text-2xl text-[#172337] dark:text-[#F8FAFC] tabular-nums"
                 >
                   Order #{selectedOrder.number}
                 </h2>
-                <p className="text-xs text-[#57534E] dark:text-[#B5ABA0] tabular-nums">
+                <p className="text-xs text-[#526075] dark:text-[#94A3B8] tabular-nums">
                   Placed {formatDateShort(selectedOrder.date_created)} · {selectedOrder.payment_method_title}
                 </p>
               </div>
@@ -1678,25 +1678,25 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                 type="button"
                 aria-label="Close order inspector"
                 onClick={() => setSelectedOrder(null)}
-                className="p-1.5 text-[#57534E] dark:text-[#B5ABA0] hover:text-[#1C1917] dark:hover:text-[#F5F1EB]"
+                className="p-1.5 text-[#526075] dark:text-[#94A3B8] hover:text-[#172337] dark:hover:text-[#F8FAFC]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-lg p-4 space-y-1">
-                <p className="font-semibold text-[#1C1917] dark:text-[#F5F1EB]">Billing Contact</p>
-                <p className="text-[#57534E] dark:text-[#B5ABA0]">
+              <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg p-4 space-y-1">
+                <p className="font-semibold text-[#172337] dark:text-[#F8FAFC]">Billing Contact</p>
+                <p className="text-[#526075] dark:text-[#94A3B8]">
                   {selectedOrder.billing.first_name} {selectedOrder.billing.last_name}
                 </p>
-                <p className="text-[#57534E] dark:text-[#B5ABA0]">{selectedOrder.billing.email}</p>
-                <p className="text-[#57534E] dark:text-[#B5ABA0]">{selectedOrder.billing.phone}</p>
+                <p className="text-[#526075] dark:text-[#94A3B8]">{selectedOrder.billing.email}</p>
+                <p className="text-[#526075] dark:text-[#94A3B8]">{selectedOrder.billing.phone}</p>
               </div>
-              <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-lg p-4 space-y-1">
-                <p className="font-semibold text-[#1C1917] dark:text-[#F5F1EB]">Delivery Destination</p>
-                <p className="text-[#57534E] dark:text-[#B5ABA0]">{selectedOrder.shipping.address_1}</p>
-                <p className="text-[#57534E] dark:text-[#B5ABA0]">
+              <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg p-4 space-y-1">
+                <p className="font-semibold text-[#172337] dark:text-[#F8FAFC]">Delivery Destination</p>
+                <p className="text-[#526075] dark:text-[#94A3B8]">{selectedOrder.shipping.address_1}</p>
+                <p className="text-[#526075] dark:text-[#94A3B8]">
                   {selectedOrder.shipping.city}, {selectedOrder.shipping.state},{' '}
                   {selectedOrder.shipping.country}
                 </p>
@@ -1704,27 +1704,27 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
             </div>
 
             {selectedOrder.customer_note && (
-              <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-lg p-3.5 text-xs">
-                <span className="font-semibold text-[#1C1917] dark:text-[#F5F1EB]">Customer Note: </span>
-                <span className="text-[#57534E] dark:text-[#B5ABA0]">{selectedOrder.customer_note}</span>
+              <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg p-3.5 text-xs">
+                <span className="font-semibold text-[#172337] dark:text-[#F8FAFC]">Customer Note: </span>
+                <span className="text-[#526075] dark:text-[#94A3B8]">{selectedOrder.customer_note}</span>
               </div>
             )}
 
-            <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-lg divide-y divide-[#E6DFD5] dark:divide-[#322C26] text-xs">
+            <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg divide-y divide-[#E2E8F0] dark:divide-[#25344D] text-xs">
               {selectedOrder.line_items.map((item) => (
                 <div key={item.id} className="px-4 py-3 flex items-center justify-between gap-3">
                   <div>
-                    <p className="font-medium text-[#1C1917] dark:text-[#F5F1EB]">{item.name}</p>
-                    <p className="text-[#57534E] dark:text-[#B5ABA0] tabular-nums">
+                    <p className="font-medium text-[#172337] dark:text-[#F8FAFC]">{item.name}</p>
+                    <p className="text-[#526075] dark:text-[#94A3B8] tabular-nums">
                       Qty {item.quantity} {item.sku ? `· ${item.sku}` : ''}
                     </p>
                   </div>
-                  <span className="font-medium text-[#1C1917] dark:text-[#F5F1EB] tabular-nums">
+                  <span className="font-medium text-[#172337] dark:text-[#F8FAFC] tabular-nums">
                     {formatPrice(item.total, selectedOrder.currency)}
                   </span>
                 </div>
               ))}
-              <div className="px-4 py-3 flex items-center justify-between bg-[#FAF8F5] dark:bg-[#1B1815] font-semibold text-sm text-[#1C1917] dark:text-[#F5F1EB] tabular-nums">
+              <div className="px-4 py-3 flex items-center justify-between bg-[#FFFFFF] dark:bg-[#131C2E] font-semibold text-sm text-[#172337] dark:text-[#F8FAFC] tabular-nums">
                 <span>Order Total (incl. shipping {formatPrice(selectedOrder.shipping_total, selectedOrder.currency)})</span>
                 <span>{formatPrice(selectedOrder.total, selectedOrder.currency)}</span>
               </div>
@@ -1735,7 +1735,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                 <div>
                   <label
                     htmlFor="adm-ord-status"
-                    className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1"
+                    className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1"
                   >
                     Order Status
                   </label>
@@ -1755,7 +1755,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                 <div>
                   <label
                     htmlFor="adm-ord-tx"
-                    className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1"
+                    className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1"
                   >
                     Payment Reference / MTCN
                   </label>
@@ -1774,14 +1774,14 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                 <button
                   type="button"
                   onClick={() => setSelectedOrder(null)}
-                  className="px-4 py-2 border border-[#E6DFD5] dark:border-[#322C26] rounded-md text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB]"
+                  className="px-4 py-2 border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC]"
                 >
                   Close
                 </button>
                 <button
                   type="submit"
                   disabled={savingOrder}
-                  className="px-4 py-2 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] rounded-md text-xs font-medium hover:bg-[#332E2A] dark:hover:bg-[#E6DFD5] disabled:opacity-60"
+                  className="px-4 py-2 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] rounded-md text-xs font-medium hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] disabled:opacity-60"
                 >
                   {savingOrder ? 'Saving...' : 'Update Order'}
                 </button>
@@ -1801,15 +1801,15 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
           onClick={() => setEditingProduct(null)}
         >
           <div
-            className="w-full max-w-xl max-h-[90vh] overflow-y-auto bg-[#FAF8F5] dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl p-6 space-y-5 shadow-2xl"
+            className="w-full max-w-xl max-h-[90vh] overflow-y-auto bg-[#FFFFFF] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-6 space-y-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-4 border-b border-[#E6DFD5] dark:border-[#322C26] pb-4">
+            <div className="flex items-start justify-between gap-4 border-b border-[#E2E8F0] dark:border-[#25344D] pb-4">
               <div>
-                <p className="text-xs text-[#7C5C3E] dark:text-[#C7A07A]">Catalog &amp; Inventory Editor</p>
+                <p className="text-xs text-[#2370F4] dark:text-[#60A5FA]">Catalog &amp; Inventory Editor</p>
                 <h2
                   id="product-editor-title"
-                  className="font-display text-2xl text-[#1C1917] dark:text-[#F5F1EB]"
+                  className="font-display text-2xl text-[#172337] dark:text-[#F8FAFC]"
                 >
                   {editingProduct.name}
                 </h2>
@@ -1818,7 +1818,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                 type="button"
                 aria-label="Close product editor"
                 onClick={() => setEditingProduct(null)}
-                className="p-1.5 text-[#57534E] dark:text-[#B5ABA0] hover:text-[#1C1917] dark:hover:text-[#F5F1EB]"
+                className="p-1.5 text-[#526075] dark:text-[#94A3B8] hover:text-[#172337] dark:hover:text-[#F8FAFC]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1828,7 +1828,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
               <div>
                 <label
                   htmlFor="adm-prod-name"
-                  className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1"
+                  className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1"
                 >
                   Product Title
                 </label>
@@ -1846,7 +1846,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                 <div>
                   <label
                     htmlFor="adm-prod-reg"
-                    className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1"
+                    className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1"
                   >
                     Regular Price (NGN)
                   </label>
@@ -1866,7 +1866,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                 <div>
                   <label
                     htmlFor="adm-prod-sale"
-                    className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1"
+                    className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1"
                   >
                     Sale Price (NGN, optional)
                   </label>
@@ -1889,7 +1889,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                 <div>
                   <label
                     htmlFor="adm-prod-stock"
-                    className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1"
+                    className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1"
                   >
                     Stock Status
                   </label>
@@ -1912,7 +1912,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                 <div>
                   <label
                     htmlFor="adm-prod-qty"
-                    className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1"
+                    className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1"
                   >
                     Stock Quantity (blank = unmanaged)
                   </label>
@@ -1933,7 +1933,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
               <div>
                 <label
                   htmlFor="adm-prod-short"
-                  className="block text-xs font-medium text-[#57534E] dark:text-[#B5ABA0] mb-1"
+                  className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1"
                 >
                   Short Summary
                 </label>
@@ -1948,14 +1948,14 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                 />
               </div>
 
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB] cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-[#172337] dark:text-[#F8FAFC] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={productForm.featured}
                   onChange={(e) =>
                     setProductForm({ ...productForm, featured: e.target.checked })
                   }
-                  className="accent-[#7C5C3E]"
+                  className="accent-[#2370F4]"
                 />
                 <span>Feature in Storefront Curated Showcase</span>
               </label>
@@ -1964,14 +1964,14 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                 <button
                   type="button"
                   onClick={() => setEditingProduct(null)}
-                  className="px-4 py-2 border border-[#E6DFD5] dark:border-[#322C26] rounded-md text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB]"
+                  className="px-4 py-2 border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingProduct}
-                  className="px-4 py-2 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] rounded-md text-xs font-medium hover:bg-[#332E2A] dark:hover:bg-[#E6DFD5] disabled:opacity-60"
+                  className="px-4 py-2 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] rounded-md text-xs font-medium hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] disabled:opacity-60"
                 >
                   {savingProduct ? 'Saving Product...' : 'Save Product'}
                 </button>

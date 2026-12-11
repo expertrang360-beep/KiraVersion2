@@ -2,28 +2,30 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-serif: "Cormorant Garamond", Georgia, serif;
-  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
-  --color-alabaster: #FAF8F5;
-  --color-limestone: #F3EFE9;
-  --color-hairline: #E6DFD5;
-  --color-espresso: #1C1917;
-  --color-stone-ink: #57534E;
-  --color-bronze: #7C5C3E;
+  --font-serif: "Jost", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --color-alabaster: #FFFFFF;
+  --color-limestone: #F4F7FC;
+  --color-hairline: #E2E8F0;
+  --color-espresso: #172337;
+  --color-stone-ink: #526075;
+  --color-bronze: #2370F4;
+  --color-kira-blue: #2370F4;
+  --color-kira-navy: #172337;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #FAF8F5;
-    color: #1C1917;
+    background-color: #FFFFFF;
+    color: #172337;
     color-scheme: light;
     scroll-behavior: smooth;
   }
 
   html.dark {
-    background-color: #12100E;
-    color: #F5F1EB;
+    background-color: #0B111D;
+    color: #F8FAFC;
     color-scheme: dark;
   }
 
@@ -33,11 +35,12 @@
 
   h1, h2, h3, .font-display {
     font-family: var(--font-serif);
+    font-weight: 700;
     text-wrap: balance;
   }
 
   button, a, input, select, textarea {
-    outline-color: #7C5C3E;
+    outline-color: #2370F4;
   }
 
   html.dark button,
@@ -45,7 +48,7 @@
   html.dark input,
   html.dark select,
   html.dark textarea {
-    outline-color: #C7A07A;
+    outline-color: #60A5FA;
   }
 }
 

@@ -195,11 +195,11 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
-      <div className="border-b border-[#E6DFD5] dark:border-[#322C26] pb-8">
-        <p className="text-xs uppercase tracking-[0.16em] text-[#57534E] dark:text-[#B5ABA0]">
+      <div className="border-b border-[#E2E8F0] dark:border-[#25344D] pb-8">
+        <p className="text-xs uppercase tracking-[0.16em] text-[#526075] dark:text-[#94A3B8]">
           {activeCategory ? 'Collection' : initialSearch ? 'Search Results' : 'All Formulations'}
         </p>
-        <h1 className="mt-2 font-display text-4xl sm:text-5xl text-[#1C1917] dark:text-[#F5F1EB]">
+        <h1 className="mt-2 font-display text-4xl sm:text-5xl text-[#172337] dark:text-[#F8FAFC]">
           {activeCategory
             ? activeCategory.name
             : initialSearch
@@ -207,14 +207,14 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
               : 'Shop Skincare'}
         </h1>
         {activeCategory?.description && (
-          <p className="mt-3 text-base text-[#57534E] dark:text-[#B5ABA0] max-w-2xl">
+          <p className="mt-3 text-base text-[#526075] dark:text-[#94A3B8] max-w-2xl">
             {activeCategory.description}
           </p>
         )}
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="py-6 border-b border-[#E6DFD5] dark:border-[#322C26] space-y-4">
+      <div className="py-6 border-b border-[#E2E8F0] dark:border-[#25344D] space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex flex-nowrap overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap items-center gap-2 -mx-1 px-1">
             <button
@@ -222,8 +222,8 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
               onClick={() => handleCategorySwitch('')}
               className={`px-3.5 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                 selectedCategory === ''
-                  ? 'bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E]'
-                  : 'bg-[#F3EFE9] dark:bg-[#1B1815] text-[#57534E] dark:text-[#B5ABA0] hover:text-[#1C1917] dark:hover:text-[#F5F1EB]'
+                  ? 'bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D]'
+                  : 'bg-[#F4F7FC] dark:bg-[#131C2E] text-[#526075] dark:text-[#94A3B8] hover:text-[#172337] dark:hover:text-[#F8FAFC]'
               }`}
             >
               All
@@ -235,8 +235,8 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
                 onClick={() => handleCategorySwitch(cat.slug)}
                 className={`px-3.5 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   selectedCategory === cat.slug
-                    ? 'bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E]'
-                    : 'bg-[#F3EFE9] dark:bg-[#1B1815] text-[#57534E] dark:text-[#B5ABA0] hover:text-[#1C1917] dark:hover:text-[#F5F1EB]'
+                    ? 'bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D]'
+                    : 'bg-[#F4F7FC] dark:bg-[#131C2E] text-[#526075] dark:text-[#94A3B8] hover:text-[#172337] dark:hover:text-[#F8FAFC]'
                 }`}
               >
                 {cat.name}{' '}
@@ -250,7 +250,7 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
           {/* Search & Sort */}
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative flex-1 sm:w-56">
-              <Search className="w-4 h-4 text-[#57534E] dark:text-[#B5ABA0] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+              <Search className="w-4 h-4 text-[#526075] dark:text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <label htmlFor="shop-keyword-filter" className="sr-only">
                 Filter products by keyword
               </label>
@@ -263,7 +263,7 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
                   setPage(1);
                 }}
                 placeholder="Filter by keyword..."
-                className="w-full bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-md pl-9 pr-3 py-2 text-xs text-[#1C1917] dark:text-[#F5F1EB] focus:outline-none focus:border-[#7C5C3E] dark:focus:border-[#C7A07A]"
+                className="w-full bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-md pl-9 pr-3 py-2 text-xs text-[#172337] dark:text-[#F8FAFC] focus:outline-none focus:border-[#2370F4] dark:focus:border-[#60A5FA]"
               />
             </div>
 
@@ -274,7 +274,7 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
                 setSort(e.target.value as typeof sort);
                 setPage(1);
               }}
-              className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-md px-3 py-2 text-xs text-[#1C1917] dark:text-[#F5F1EB] focus:outline-none focus:border-[#7C5C3E] dark:focus:border-[#C7A07A]"
+              className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-md px-3 py-2 text-xs text-[#172337] dark:text-[#F8FAFC] focus:outline-none focus:border-[#2370F4] dark:focus:border-[#60A5FA]"
             >
               <option value="featured">Sort: Featured</option>
               <option value="bestselling">Sort: Bestselling</option>
@@ -287,9 +287,9 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
         </div>
 
         {/* Secondary Price & Stock Row */}
-        <div className="flex flex-wrap items-center justify-between gap-4 text-xs text-[#57534E] dark:text-[#B5ABA0]">
+        <div className="flex flex-wrap items-center justify-between gap-4 text-xs text-[#526075] dark:text-[#94A3B8]">
           <div className="flex flex-wrap items-center gap-4">
-            <span className="inline-flex items-center gap-1.5 font-medium text-[#1C1917] dark:text-[#F5F1EB]">
+            <span className="inline-flex items-center gap-1.5 font-medium text-[#172337] dark:text-[#F8FAFC]">
               <SlidersHorizontal className="w-3.5 h-3.5" />
               Refine:
             </span>
@@ -301,7 +301,7 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
                   setInStockOnly(e.target.checked);
                   setPage(1);
                 }}
-                className="accent-[#1C1917] dark:accent-[#C7A07A]"
+                className="accent-[#172337] dark:accent-[#60A5FA]"
               />
               <span>In stock only</span>
             </label>
@@ -316,7 +316,7 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
                   setPage(1);
                 }}
                 placeholder={`Min (${currency.symbol})`}
-                className="w-24 bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-md px-2.5 py-1.5 text-xs text-[#1C1917] dark:text-[#F5F1EB] tabular-nums"
+                className="w-24 bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-md px-2.5 py-1.5 text-xs text-[#172337] dark:text-[#F8FAFC] tabular-nums"
               />
               <span>—</span>
               <input
@@ -329,7 +329,7 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
                   setPage(1);
                 }}
                 placeholder={`Max (${currency.symbol})`}
-                className="w-24 bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-md px-2.5 py-1.5 text-xs text-[#1C1917] dark:text-[#F5F1EB] tabular-nums"
+                className="w-24 bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-md px-2.5 py-1.5 text-xs text-[#172337] dark:text-[#F8FAFC] tabular-nums"
               />
             </div>
           </div>
@@ -347,19 +347,19 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
                   setPage(1);
                   navigate('/shop');
                 }}
-                className="underline text-[#7C5C3E] dark:text-[#C7A07A] hover:text-[#1C1917] dark:hover:text-[#F5F1EB]"
+                className="underline text-[#2370F4] dark:text-[#60A5FA] hover:text-[#172337] dark:hover:text-[#F8FAFC]"
               >
                 Clear filters
               </button>
             )}
-            <div className="hidden md:inline-flex items-center gap-1 p-0.5 bg-[#F3EFE9] dark:bg-[#1B1815] rounded-md">
+            <div className="hidden md:inline-flex items-center gap-1 p-0.5 bg-[#F4F7FC] dark:bg-[#131C2E] rounded-md">
               <button
                 type="button"
                 onClick={() => setColumns(2)}
                 className={`px-2.5 py-1 text-xs font-medium rounded transition-colors ${
                   columns === 2
-                    ? 'bg-white dark:bg-[#221E1A] text-[#1C1917] dark:text-[#F5F1EB] shadow-xs'
-                    : 'text-[#57534E] dark:text-[#B5ABA0]'
+                    ? 'bg-white dark:bg-[#172337] text-[#172337] dark:text-[#F8FAFC] shadow-xs'
+                    : 'text-[#526075] dark:text-[#94A3B8]'
                 }`}
               >
                 2 Columns
@@ -369,8 +369,8 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
                 onClick={() => setColumns(3)}
                 className={`px-2.5 py-1 text-xs font-medium rounded transition-colors ${
                   columns === 3
-                    ? 'bg-white dark:bg-[#221E1A] text-[#1C1917] dark:text-[#F5F1EB] shadow-xs'
-                    : 'text-[#57534E] dark:text-[#B5ABA0]'
+                    ? 'bg-white dark:bg-[#172337] text-[#172337] dark:text-[#F8FAFC] shadow-xs'
+                    : 'text-[#526075] dark:text-[#94A3B8]'
                 }`}
               >
                 3 Columns
@@ -380,7 +380,7 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
               <button
                 type="button"
                 onClick={() => navigate('/wishlist')}
-                className="underline text-[#7C5C3E] dark:text-[#C7A07A] hover:text-[#1C1917] dark:hover:text-[#F5F1EB]"
+                className="underline text-[#2370F4] dark:text-[#60A5FA] hover:text-[#172337] dark:hover:text-[#F8FAFC]"
               >
                 Compare Selected ({compareIds.length})
               </button>
@@ -395,12 +395,12 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
       {/* Results Grid */}
       <div className="pt-8">
         {error ? (
-          <div className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-lg p-8 text-center">
+          <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg p-8 text-center">
             <p className="text-sm text-[#991B1B] dark:text-[#FCA5A5]">{error}</p>
             <button
               type="button"
               onClick={() => setReloadTick((t) => t + 1)}
-              className="mt-4 px-5 py-2 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] text-xs rounded-md"
+              className="mt-4 px-5 py-2 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs rounded-md"
             >
               Retry
             </button>
@@ -413,18 +413,18 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
           >
             {[1, 2, 3, 4, 5, 6].map((n) => (
               <div key={n} className="space-y-3 animate-pulse">
-                <div className="aspect-[4/3] bg-[#F3EFE9] dark:bg-[#1B1815] rounded-lg" />
-                <div className="h-4 w-3/4 bg-[#F3EFE9] dark:bg-[#1B1815] rounded" />
-                <div className="h-4 w-1/2 bg-[#F3EFE9] dark:bg-[#1B1815] rounded" />
+                <div className="aspect-[4/3] bg-[#F4F7FC] dark:bg-[#131C2E] rounded-lg" />
+                <div className="h-4 w-3/4 bg-[#F4F7FC] dark:bg-[#131C2E] rounded" />
+                <div className="h-4 w-1/2 bg-[#F4F7FC] dark:bg-[#131C2E] rounded" />
               </div>
             ))}
           </div>
         ) : products.length === 0 ? (
-          <div className="bg-[#F3EFE9]/60 dark:bg-[#1B1815] border border-[#E6DFD5] dark:border-[#322C26] rounded-lg p-12 text-center">
-            <p className="font-display text-2xl text-[#1C1917] dark:text-[#F5F1EB]">
+          <div className="bg-[#F4F7FC]/60 dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg p-12 text-center">
+            <p className="font-display text-2xl text-[#172337] dark:text-[#F8FAFC]">
               No formulations match these filters
             </p>
-            <p className="mt-2 text-sm text-[#57534E] dark:text-[#B5ABA0]">
+            <p className="mt-2 text-sm text-[#526075] dark:text-[#94A3B8]">
               Try clearing your search keyword or adjusting price and category filters.
             </p>
             <button
@@ -437,7 +437,7 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
                 setInStockOnly(false);
                 navigate('/shop');
               }}
-              className="mt-6 px-5 py-2.5 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] text-xs font-medium rounded-md"
+              className="mt-6 px-5 py-2.5 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium rounded-md"
             >
               Reset Filters
             </button>
@@ -460,18 +460,18 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
                   type="button"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="px-4 py-2 border border-[#E6DFD5] dark:border-[#322C26] bg-white dark:bg-[#221E1A] text-[#1C1917] dark:text-[#F5F1EB] rounded-md text-xs font-medium disabled:opacity-40"
+                  className="px-4 py-2 border border-[#E2E8F0] dark:border-[#25344D] bg-white dark:bg-[#172337] text-[#172337] dark:text-[#F8FAFC] rounded-md text-xs font-medium disabled:opacity-40"
                 >
                   Previous
                 </button>
-                <span className="px-4 text-xs text-[#57534E] dark:text-[#B5ABA0] tabular-nums">
+                <span className="px-4 text-xs text-[#526075] dark:text-[#94A3B8] tabular-nums">
                   Page {page} of {totalPages}
                 </span>
                 <button
                   type="button"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="px-4 py-2 border border-[#E6DFD5] dark:border-[#322C26] bg-white dark:bg-[#221E1A] text-[#1C1917] dark:text-[#F5F1EB] rounded-md text-xs font-medium disabled:opacity-40"
+                  className="px-4 py-2 border border-[#E2E8F0] dark:border-[#25344D] bg-white dark:bg-[#172337] text-[#172337] dark:text-[#F8FAFC] rounded-md text-xs font-medium disabled:opacity-40"
                 >
                   Next
                 </button>
@@ -483,12 +483,12 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
 
       {/* Recently Viewed Formulations */}
       {recentProducts.length > 0 && (
-        <section className="mt-16 pt-12 border-t border-[#E6DFD5] dark:border-[#322C26]">
+        <section className="mt-16 pt-12 border-t border-[#E2E8F0] dark:border-[#25344D]">
           <div className="mb-6">
-            <p className="text-xs uppercase tracking-[0.16em] text-[#57534E] dark:text-[#B5ABA0]">
+            <p className="text-xs uppercase tracking-[0.16em] text-[#526075] dark:text-[#94A3B8]">
               Your Session History
             </p>
-            <h2 className="mt-1 font-display text-3xl text-[#1C1917] dark:text-[#F5F1EB]">
+            <h2 className="mt-1 font-display text-3xl text-[#172337] dark:text-[#F8FAFC]">
               Recently Viewed
             </h2>
           </div>

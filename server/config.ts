@@ -45,6 +45,26 @@ function normalizeUrl(raw: string | undefined): string {
   }
 }
 
+function normalizeWooStoreUrl(raw: string | undefined): string {
+  const base = normalizeUrl(raw);
+  if (!base) return '';
+  return base.replace(/\/wp-json(?:\/.*)?$/i, '');
+}
+
+function normalizeWooApiVersion(raw: string | undefined): string {
+  const cleaned = (raw || '')
+    .trim()
+    .replace(/^\/+|\/+$/g, '')
+    .replace(/^wp-json\//i, '');
+  if (!cleaned) return 'wc/v3';
+  if (/^v?[123]$/i.test(cleaned)) {
+    const num = cleaned.replace(/^v/i, '');
+    return num === '2' ? 'wc/v2' : 'wc/v3';
+  }
+  if (cleaned === 'wc/v2' || cleaned === 'wc/v3') return cleaned;
+  return 'wc/v3';
+}
+
 export function getServerConfig(): AppServerConfig {
   const nodeEnv = process.env.NODE_ENV || 'development';
   const isProduction = nodeEnv === 'production';
@@ -56,11 +76,11 @@ export function getServerConfig(): AppServerConfig {
     siteUrl: normalizeUrl(process.env.APP_URL || process.env.SITE_URL) || 'https://kirasecretskincare1.com',
     sessionSecret: process.env.SESSION_SECRET || EPHEMERAL_SESSION_SECRET,
     woo: {
-      storeUrl: normalizeUrl(process.env.WOOCOMMERCE_STORE_URL) || 'https://kirasecretskincare1.com',
+      storeUrl: normalizeWooStoreUrl(process.env.WOOCOMMERCE_STORE_URL) || 'https://kirasecretskincare1.com',
       consumerKey: (process.env.WOOCOMMERCE_CONSUMER_KEY || '').trim(),
       consumerSecret: (process.env.WOOCOMMERCE_CONSUMER_SECRET || '').trim(),
       webhookSecret: (process.env.WOOCOMMERCE_WEBHOOK_SECRET || '').trim(),
-      apiVersion: (process.env.WOOCOMMERCE_API_VERSION || 'wc/v3').trim(),
+      apiVersion: normalizeWooApiVersion(process.env.WOOCOMMERCE_API_VERSION),
     },
     wordpress: {
       jwtEndpoint: normalizeUrl(process.env.WORDPRESS_JWT_ENDPOINT),

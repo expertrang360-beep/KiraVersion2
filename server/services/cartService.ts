@@ -7,11 +7,35 @@ import {
   UpstreamApiError,
   wooStoreApiRequest,
 } from '../httpClient';
-import { sanitizePlainText } from '../security';
-import type { CartItem, CartState, CustomerAddress, ShippingRate } from '../../src/types/commerce';
+import { sanitizeEmail, sanitizePlainText } from '../security';
+import type {
+  CartItem,
+  CartState,
+  CustomerAddress,
+  ShippingDestination,
+  ShippingPackage,
+  ShippingRate,
+  ShippingRatesResponse,
+} from '../../src/types/commerce';
 import { calculateShippingForAddress } from './shippingService';
 
-const devCartAddressStore = new Map<string, { country: string; state: string }>();
+const devCartAddressStore = new Map<string, Partial<CustomerAddress>>();
+
+interface StoreApiRawShippingRate {
+  rate_id: string;
+  name: string;
+  description?: string;
+  delivery_time?: string;
+  price: string;
+  taxes?: string;
+  currency_code?: string;
+  currency_symbol?: string;
+  currency_minor_unit?: number;
+  method_id?: string;
+  instance_id?: number | string;
+  selected: boolean;
+  meta_data?: Array<{ key?: string; value?: unknown }>;
+}
 
 interface StoreApiCartRaw {
   items: Array<{
@@ -35,6 +59,11 @@ interface StoreApiCartRaw {
     };
   }>;
   items_count: number;
+  items_weight?: number | string;
+  needs_shipping?: boolean;
+  has_calculated_shipping?: boolean;
+  shipping_address?: Partial<CustomerAddress>;
+  billing_address?: Partial<CustomerAddress>;
   coupons: Array<{
     code: string;
     discount_type: string;
@@ -42,28 +71,45 @@ interface StoreApiCartRaw {
   }>;
   shipping_rates: Array<{
     package_id: number;
-    shipping_rates: Array<{
-      rate_id: string;
-      name: string;
-      description?: string;
-      price: string;
-      selected: boolean;
-    }>;
+    name?: string;
+    destination?: ShippingDestination;
+    items?: Array<{ key: string; name: string; quantity: number }>;
+    shipping_rates: StoreApiRawShippingRate[];
   }>;
   totals: {
     total_items: string;
     total_discount: string;
-    total_shipping: string;
+    total_shipping: string | null;
     total_tax: string;
     total_price: string;
     currency_code: string;
     currency_symbol: string;
     currency_minor_unit: number;
   };
+  extensions?: Record<string, unknown>;
 }
 
-function formatMinorUnits(rawValue: string, minorUnit: number): string {
-  const numeric = Number(rawValue || 0);
+function decodeHtmlEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, '&')
+    .replace(/&#038;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#039;/g, "'")
+    .replace(/&#8217;/g, '’')
+    .replace(/&#8211;/g, '–')
+    .replace(/&ndash;/g, '–');
+}
+
+function formatMinorUnits(rawValue: string | null | undefined, minorUnit: number): string {
+  if (rawValue === null || rawValue === undefined || rawValue === '') {
+    return minorUnit <= 0 ? '0' : (0).toFixed(minorUnit);
+  }
+  const numeric = Number(rawValue);
+  if (!Number.isFinite(numeric)) {
+    return minorUnit <= 0 ? '0' : (0).toFixed(minorUnit);
+  }
   if (minorUnit <= 0) return String(Math.round(numeric));
   return (numeric / Math.pow(10, minorUnit)).toFixed(minorUnit);
 }
@@ -80,34 +126,150 @@ function extractSlugFromPermalink(permalink: string | undefined, fallbackName: s
   return fallbackName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 }
 
+function normalizeRateDescription(rate: StoreApiRawShippingRate, cleanName: string): string | undefined {
+  let candidate = rate.description ? decodeHtmlEntities(sanitizePlainText(rate.description, 220)) : '';
+  if (!candidate && Array.isArray(rate.meta_data)) {
+    const descMeta = rate.meta_data.find(
+      (m) => String(m.key || '').toLowerCase() === 'description' && typeof m.value === 'string'
+    );
+    if (descMeta && typeof descMeta.value === 'string') {
+      candidate = decodeHtmlEntities(sanitizePlainText(descMeta.value, 220));
+    }
+  }
+  if (!candidate) return undefined;
+  if (candidate.toLowerCase().replace(/\s+/g, ' ') === cleanName.toLowerCase().replace(/\s+/g, ' ')) {
+    return undefined;
+  }
+  return candidate;
+}
+
+function mapStoreAddress(raw?: Partial<CustomerAddress>): CustomerAddress | undefined {
+  if (!raw) return undefined;
+  return {
+    first_name: sanitizePlainText(raw.first_name || '', 80),
+    last_name: sanitizePlainText(raw.last_name || '', 80),
+    company: raw.company ? sanitizePlainText(raw.company, 100) : undefined,
+    address_1: sanitizePlainText(raw.address_1 || '', 200),
+    address_2: sanitizePlainText(raw.address_2 || '', 200),
+    city: sanitizePlainText(raw.city || '', 100),
+    state: sanitizePlainText(raw.state || '', 100),
+    postcode: sanitizePlainText(raw.postcode || '', 30),
+    country: sanitizePlainText(raw.country || '', 10).toUpperCase(),
+    email: raw.email ? sanitizeEmail(raw.email) : undefined,
+    phone: raw.phone ? sanitizePlainText(raw.phone, 40) : undefined,
+  };
+}
+
+function extractFormattedWeight(
+  extensions?: Record<string, unknown>,
+  rawItemsWeight?: number | string
+): string | undefined {
+  const weightExt = extensions?.['woo-cart-weight'] as { weight?: unknown } | undefined;
+  if (weightExt && typeof weightExt.weight === 'string') {
+    const cleaned = sanitizePlainText(weightExt.weight, 40);
+    if (cleaned && cleaned.toUpperCase() !== 'N/A' && !/^0(?:\.0+)?\s*[a-z]*$/i.test(cleaned)) {
+      return cleaned;
+    }
+  }
+
+  const fsExt = extensions?.['flexible-shipping'] as
+    | { cart_weight?: unknown; formatted_weight?: unknown }
+    | undefined;
+  if (fsExt) {
+    const fsWeight = fsExt.formatted_weight || fsExt.cart_weight;
+    if (typeof fsWeight === 'string' && fsWeight.trim()) {
+      return sanitizePlainText(fsWeight, 40);
+    }
+  }
+
+  if (rawItemsWeight !== undefined && rawItemsWeight !== '') {
+    const num = Number(rawItemsWeight);
+    if (!isNaN(num) && num > 0) {
+      return num < 1 ? `${Math.round(num * 1000)} g` : `${num.toFixed(2).replace(/\.?0+$/, '')} kg`;
+    }
+  }
+
+  return undefined;
+}
+
+function extractFreeShippingNotice(extensions?: Record<string, unknown>): string | undefined {
+  const fsExt = extensions?.['flexible-shipping-free-shipping-notice-block-integration'] as
+    | { notice?: unknown; message?: unknown; notice_text?: unknown }
+    | undefined;
+  if (!fsExt) return undefined;
+  const raw = fsExt.notice || fsExt.message || fsExt.notice_text;
+  if (typeof raw !== 'string' || !raw.trim()) return undefined;
+  return decodeHtmlEntities(sanitizePlainText(raw.replace(/<[^>]+>/g, ' '), 240)) || undefined;
+}
+
 function mapStoreApiCart(raw: StoreApiCartRaw): CartState {
   const minor = Number(raw.totals?.currency_minor_unit ?? 2);
+  const currencyCode = raw.totals?.currency_code || 'NGN';
+  const currencySymbol = raw.totals?.currency_symbol || '₦';
   const rates: ShippingRate[] = [];
+  const packages: ShippingPackage[] = [];
   let selectedRate: string | null = null;
 
   for (const pkg of raw.shipping_rates || []) {
+    const pkgId = Number(pkg.package_id ?? 0);
+    const pkgRates: ShippingRate[] = [];
     for (const rate of pkg.shipping_rates || []) {
-      rates.push({
+      const rateMinor = Number(rate.currency_minor_unit ?? minor);
+      const cleanName = decodeHtmlEntities(sanitizePlainText(rate.name, 160));
+      const cleanDeliveryTime = rate.delivery_time
+        ? decodeHtmlEntities(sanitizePlainText(rate.delivery_time, 80))
+        : undefined;
+      const mappedRate: ShippingRate = {
         rate_id: rate.rate_id,
-        name: sanitizePlainText(rate.name, 120),
-        description: rate.description ? sanitizePlainText(rate.description, 200) : undefined,
-        price: formatMinorUnits(rate.price, minor),
+        package_id: pkgId,
+        method_id: rate.method_id ? sanitizePlainText(rate.method_id, 80) : undefined,
+        instance_id: rate.instance_id,
+        name: cleanName,
+        description: normalizeRateDescription(rate, cleanName),
+        ...(cleanDeliveryTime ? { delivery_time: cleanDeliveryTime } : {}),
+        price: formatMinorUnits(rate.price, rateMinor),
+        ...(rate.taxes !== undefined ? { taxes: formatMinorUnits(rate.taxes, rateMinor) } : {}),
+        currency_code: rate.currency_code || currencyCode,
+        currency_symbol: rate.currency_symbol || currencySymbol,
         selected: Boolean(rate.selected),
-      });
-      if (rate.selected) selectedRate = rate.rate_id;
+      };
+      pkgRates.push(mappedRate);
+      rates.push(mappedRate);
+      if (mappedRate.selected) selectedRate = mappedRate.rate_id;
     }
+
+    packages.push({
+      package_id: pkgId,
+      name: decodeHtmlEntities(sanitizePlainText(pkg.name || 'Shipment', 120)),
+      destination: {
+        address_1: sanitizePlainText(pkg.destination?.address_1 || '', 200),
+        address_2: sanitizePlainText(pkg.destination?.address_2 || '', 200),
+        city: sanitizePlainText(pkg.destination?.city || '', 100),
+        state: sanitizePlainText(pkg.destination?.state || '', 100),
+        postcode: sanitizePlainText(pkg.destination?.postcode || '', 30),
+        country: sanitizePlainText(pkg.destination?.country || '', 10).toUpperCase(),
+      },
+      items: Array.isArray(pkg.items)
+        ? pkg.items.map((it) => ({
+            key: it.key,
+            name: decodeHtmlEntities(sanitizePlainText(it.name, 160)),
+            quantity: Number(it.quantity || 1),
+          }))
+        : undefined,
+      rates: pkgRates,
+    });
   }
 
   const items: CartItem[] = (raw.items || []).map((item) => ({
     key: item.key,
     id: item.id,
-    name: sanitizePlainText(item.name, 180),
+    name: decodeHtmlEntities(sanitizePlainText(item.name, 180)),
     slug: extractSlugFromPermalink(item.permalink, item.name),
     sku: sanitizePlainText(item.sku, 80),
     quantity: item.quantity,
     variation: (item.variation || []).map((v) => ({
-      attribute: sanitizePlainText(v.attribute, 80),
-      value: sanitizePlainText(v.value, 80),
+      attribute: decodeHtmlEntities(sanitizePlainText(v.attribute, 80)),
+      value: decodeHtmlEntities(sanitizePlainText(v.value, 80)),
     })),
     image: item.images?.[0]?.src || '',
     price: formatMinorUnits(item.prices?.price || '0', minor),
@@ -115,6 +277,12 @@ function mapStoreApiCart(raw: StoreApiCartRaw): CartState {
     line_total: formatMinorUnits(item.totals?.line_total || '0', minor),
     stock_status: 'instock',
   }));
+
+  const formattedWeight = extractFormattedWeight(raw.extensions, raw.items_weight);
+  const freeShippingNotice = extractFreeShippingNotice(raw.extensions);
+  const needsShipping =
+    typeof raw.needs_shipping === 'boolean' ? raw.needs_shipping : items.length > 0;
+  const hasCalculatedShipping = Boolean(raw.has_calculated_shipping);
 
   return {
     items,
@@ -125,16 +293,26 @@ function mapStoreApiCart(raw: StoreApiCartRaw): CartState {
       discount_amount: formatMinorUnits(c.totals?.total_discount || '0', minor),
     })),
     shipping_rates: rates,
+    shipping_packages: packages,
     selected_shipping_rate: selectedRate,
+    needs_shipping: needsShipping,
+    has_calculated_shipping: hasCalculatedShipping,
+    ...(raw.items_weight !== undefined && raw.items_weight !== ''
+      ? { items_weight: String(raw.items_weight) }
+      : {}),
+    ...(formattedWeight ? { formatted_weight: formattedWeight } : {}),
+    ...(freeShippingNotice ? { free_shipping_notice: freeShippingNotice } : {}),
+    shipping_address: mapStoreAddress(raw.shipping_address),
+    billing_address: mapStoreAddress(raw.billing_address),
     currency: {
-      code: raw.totals?.currency_code || 'NGN',
-      symbol: raw.totals?.currency_symbol || '₦',
+      code: currencyCode,
+      symbol: currencySymbol,
       minor_unit: minor,
     },
     totals: {
       subtotal: formatMinorUnits(raw.totals?.total_items || '0', minor),
       discount_total: formatMinorUnits(raw.totals?.total_discount || '0', minor),
-      shipping_total: formatMinorUnits(raw.totals?.total_shipping || '0', minor),
+      shipping_total: formatMinorUnits(raw.totals?.total_shipping, minor),
       tax_total: formatMinorUnits(raw.totals?.total_tax || '0', minor),
       total: formatMinorUnits(raw.totals?.total_price || '0', minor),
     },
@@ -177,15 +355,51 @@ function recalculateDevCart(cart: CartState, cartToken?: string): CartState {
   cart.selected_shipping_rate = nextSelected;
   cart.shipping_rates = calc.rates.map((r) => ({
     rate_id: r.rate_id,
+    package_id: 0,
     name: r.name,
     description: r.description,
     price: r.price,
     selected: r.rate_id === nextSelected,
   }));
+  cart.shipping_packages = cart.items.length
+    ? [
+        {
+          package_id: 0,
+          name: 'Shipment',
+          destination: {
+            country: addr?.country || 'NG',
+            state: addr?.state || 'Lagos',
+            city: addr?.city || '',
+            address_1: addr?.address_1 || '',
+            postcode: addr?.postcode || '',
+          },
+          rates: cart.shipping_rates,
+        },
+      ]
+    : [];
+  cart.needs_shipping = cart.items.length > 0;
+  cart.has_calculated_shipping = cart.items.length > 0;
 
   const chosenRate = cart.shipping_rates.find((r) => r.rate_id === cart.selected_shipping_rate);
   const shipping = cart.items.length > 0 && chosenRate ? Number(chosenRate.price) : 0;
   const total = Math.max(0, subtotal - discount + shipping);
+
+  let totalWeightKg = 0;
+  for (const item of cart.items) {
+    const itemWeight = (item as unknown as { weight?: number | string }).weight;
+    const w = itemWeight ? Number(itemWeight) : 0.45;
+    totalWeightKg += (isNaN(w) || w <= 0 ? 0.45 : w) * item.quantity;
+  }
+  if (cart.items.length > 0 && totalWeightKg > 0) {
+    cart.items_weight = String(totalWeightKg);
+    cart.formatted_weight =
+      totalWeightKg < 1
+        ? `${Math.round(totalWeightKg * 1000)} g`
+        : `${totalWeightKg.toFixed(2).replace(/\.?0+$/, '')} kg`;
+  } else {
+    cart.items_weight = undefined;
+    cart.formatted_weight = undefined;
+  }
 
   cart.item_count = itemCount;
   cart.totals = {
@@ -206,6 +420,54 @@ function getOrCreateDevCart(cartToken?: string): { cart: CartState; cartToken: s
     devCartStore.set(token, cart);
   }
   return { cart, cartToken: token };
+}
+
+export function buildShippingRatesResponse(cart: CartState, cartToken: string): ShippingRatesResponse {
+  const needsShipping =
+    cart.items.length === 0
+      ? false
+      : typeof cart.needs_shipping === 'boolean'
+        ? cart.needs_shipping
+        : true;
+  const hasCalculatedShipping = Boolean(cart.has_calculated_shipping);
+  const packages = cart.shipping_packages || [];
+  const rates = cart.shipping_rates || [];
+  const destination: ShippingDestination =
+    packages[0]?.destination ||
+    (cart.shipping_address
+      ? {
+          address_1: cart.shipping_address.address_1,
+          address_2: cart.shipping_address.address_2,
+          city: cart.shipping_address.city,
+          state: cart.shipping_address.state,
+          postcode: cart.shipping_address.postcode,
+          country: cart.shipping_address.country,
+        }
+      : {});
+
+  let unavailableReason: string | undefined;
+  if (needsShipping && rates.length === 0) {
+    if (!destination.country && !cart.shipping_address?.country) {
+      unavailableReason = 'Enter your delivery address to calculate shipping methods.';
+    } else {
+      unavailableReason =
+        'No shipping methods are currently available for this delivery destination. Please check your country and state or contact support.';
+    }
+  }
+
+  return {
+    cart,
+    cartToken,
+    needsShipping,
+    hasCalculatedShipping,
+    shippingPackages: packages,
+    rates,
+    selectedRateId: cart.selected_shipping_rate,
+    destination,
+    formattedWeight: cart.formatted_weight,
+    freeShippingNotice: cart.free_shipping_notice,
+    unavailableReason,
+  };
 }
 
 export async function getCart(cartToken?: string): Promise<{ cart: CartState; cartToken: string }> {
@@ -419,13 +681,24 @@ export async function removeCouponFromCart(
 
 export async function selectCartShippingRate(
   cartToken: string | undefined,
-  rateId: string
+  rateId: string,
+  packageId?: number
 ): Promise<{ cart: CartState; cartToken: string }> {
   assertWooConfiguredInProd();
-  const cleanRateId = sanitizePlainText(rateId, 80);
+  const cleanRateId = sanitizePlainText(rateId, 120);
+  if (!cleanRateId) {
+    throw new UpstreamApiError('Please select a valid shipping method.', 400, 'VALIDATION_ERROR');
+  }
 
   if (!isWooStoreConfigured()) {
     const { cart, cartToken: token } = getOrCreateDevCart(cartToken);
+    if (!cart.shipping_rates.some((r) => r.rate_id === cleanRateId)) {
+      throw new UpstreamApiError(
+        'Selected shipping method is not available for your current cart.',
+        400,
+        'INVALID_SHIPPING_RATE'
+      );
+    }
     cart.selected_shipping_rate = cleanRateId;
     cart.shipping_rates = cart.shipping_rates.map((r) => ({
       ...r,
@@ -434,10 +707,29 @@ export async function selectCartShippingRate(
     return { cart: recalculateDevCart(cart, token), cartToken: token };
   }
 
+  // Resolve package_id from current cart if not explicitly passed
+  let resolvedPackageId = typeof packageId === 'number' && Number.isInteger(packageId) ? packageId : 0;
+  if (packageId === undefined) {
+    const current = await getCart(cartToken);
+    const pkgMatch = (current.cart.shipping_packages || []).find((p) =>
+      p.rates.some((r) => r.rate_id === cleanRateId)
+    );
+    if (pkgMatch) {
+      resolvedPackageId = pkgMatch.package_id;
+    } else if (current.cart.shipping_rates.length > 0 && !current.cart.shipping_rates.some((r) => r.rate_id === cleanRateId)) {
+      throw new UpstreamApiError(
+        'The selected shipping method is no longer available for your delivery address.',
+        400,
+        'INVALID_SHIPPING_RATE'
+      );
+    }
+    cartToken = current.cartToken || cartToken;
+  }
+
   const { data, cartToken: nextToken } = await mutateStoreApiCart(
     cartToken,
     'cart/select-shipping-rate',
-    { package_id: 0, rate_id: cleanRateId }
+    { package_id: resolvedPackageId, rate_id: cleanRateId }
   );
 
   return {
@@ -447,68 +739,122 @@ export async function selectCartShippingRate(
 }
 
 const NIGERIA_STATE_TO_WOO_CODE: Record<string, string> = {
-  lagos: 'LA',
-  la: 'LA',
-  abuja: 'FC',
-  fct: 'FC',
-  fc: 'FC',
-  rivers: 'RI',
-  'port harcourt': 'RI',
-  ri: 'RI',
-  oyo: 'OY',
-  ibadan: 'OY',
-  oy: 'OY',
-  ogun: 'OG',
-  abeokuta: 'OG',
-  og: 'OG',
-  enugu: 'EN',
-  en: 'EN',
-  edo: 'ED',
-  benin: 'ED',
-  ed: 'ED',
-  delta: 'DE',
-  asaba: 'DE',
-  de: 'DE',
-  anambra: 'AN',
-  awka: 'AN',
-  an: 'AN',
   abia: 'AB',
   umuahia: 'AB',
   ab: 'AB',
-  imo: 'IM',
-  owerri: 'IM',
-  im: 'IM',
-  osun: 'OS',
-  os: 'OS',
-  ondo: 'ON',
-  on: 'ON',
-  ekiti: 'EK',
-  ek: 'EK',
-  kwara: 'KW',
-  ilorin: 'KW',
-  kw: 'KW',
-  kano: 'KN',
-  kn: 'KN',
-  kaduna: 'KD',
-  kd: 'KD',
+  adamawa: 'AD',
+  yola: 'AD',
+  ad: 'AD',
   'akwa ibom': 'AK',
   uyo: 'AK',
   ak: 'AK',
+  anambra: 'AN',
+  awka: 'AN',
+  onitsha: 'AN',
+  an: 'AN',
+  bauchi: 'BA',
+  ba: 'BA',
+  bayelsa: 'BY',
+  yenagoa: 'BY',
+  by: 'BY',
+  benue: 'BE',
+  makurdi: 'BE',
+  be: 'BE',
+  borno: 'BO',
+  maiduguri: 'BO',
+  bo: 'BO',
   'cross river': 'CR',
   calabar: 'CR',
   cr: 'CR',
-  plateau: 'PL',
-  jos: 'PL',
-  pl: 'PL',
+  delta: 'DE',
+  asaba: 'DE',
+  warri: 'DE',
+  de: 'DE',
+  ebonyi: 'EB',
+  abakaliki: 'EB',
+  eb: 'EB',
+  edo: 'ED',
+  benin: 'ED',
+  ed: 'ED',
+  ekiti: 'EK',
+  'ado ekiti': 'EK',
+  ek: 'EK',
+  enugu: 'EN',
+  en: 'EN',
+  abuja: 'FC',
+  fct: 'FC',
+  'fct (abuja)': 'FC',
+  'federal capital territory': 'FC',
+  fc: 'FC',
+  gombe: 'GO',
+  go: 'GO',
+  imo: 'IM',
+  owerri: 'IM',
+  im: 'IM',
+  jigawa: 'JI',
+  dutse: 'JI',
+  ji: 'JI',
+  kaduna: 'KD',
+  kd: 'KD',
+  kano: 'KN',
+  kn: 'KN',
+  katsina: 'KT',
+  kt: 'KT',
+  kebbi: 'KE',
+  birnin: 'KE',
+  ke: 'KE',
+  kogi: 'KO',
+  lokoja: 'KO',
+  ko: 'KO',
+  kwara: 'KW',
+  ilorin: 'KW',
+  kw: 'KW',
+  lagos: 'LA',
+  ikeja: 'LA',
+  lekki: 'LA',
+  vi: 'LA',
+  la: 'LA',
+  nasarawa: 'NA',
+  lafia: 'NA',
+  na: 'NA',
   niger: 'NI',
   minna: 'NI',
   ni: 'NI',
+  ogun: 'OG',
+  abeokuta: 'OG',
+  og: 'OG',
+  ondo: 'ON',
+  akure: 'ON',
+  on: 'ON',
+  osun: 'OS',
+  osogbo: 'OS',
+  os: 'OS',
+  oyo: 'OY',
+  ibadan: 'OY',
+  oy: 'OY',
+  plateau: 'PL',
+  jos: 'PL',
+  pl: 'PL',
+  rivers: 'RI',
+  'port harcourt': 'RI',
+  ri: 'RI',
+  sokoto: 'SO',
+  so: 'SO',
+  taraba: 'TA',
+  jalingo: 'TA',
+  ta: 'TA',
+  yobe: 'YO',
+  damaturu: 'YO',
+  yo: 'YO',
+  zamfara: 'ZA',
+  gusau: 'ZA',
+  za: 'ZA',
 };
 
 export function resolveWooStateCode(country: string, rawState: string): string {
   const clean = sanitizePlainText(rawState, 100);
   if (country.toUpperCase() !== 'NG' || !clean) return clean;
-  const key = clean.toLowerCase();
+  const key = clean.toLowerCase().trim();
   if (NIGERIA_STATE_TO_WOO_CODE[key]) return NIGERIA_STATE_TO_WOO_CODE[key];
   for (const [name, code] of Object.entries(NIGERIA_STATE_TO_WOO_CODE)) {
     if (name.length > 2 && key.includes(name)) return code;
@@ -516,57 +862,78 @@ export function resolveWooStateCode(country: string, rawState: string): string {
   return clean;
 }
 
+export type UpdateCartCustomerInput =
+  | Partial<CustomerAddress>
+  | {
+      billing?: Partial<CustomerAddress>;
+      shipping?: Partial<CustomerAddress>;
+    };
+
+function buildSanitizedStoreAddress(addr: Partial<CustomerAddress>, fallbackCountry = 'NG') {
+  const countryCode = sanitizePlainText(addr.country || fallbackCountry, 10).toUpperCase() || fallbackCountry;
+  const normalizedState = resolveWooStateCode(countryCode, addr.state ?? '');
+  const payload: Record<string, string> = {
+    country: countryCode,
+    state: normalizedState,
+  };
+  if (addr.first_name !== undefined) payload.first_name = sanitizePlainText(addr.first_name, 80);
+  if (addr.last_name !== undefined) payload.last_name = sanitizePlainText(addr.last_name, 80);
+  if (addr.address_1 !== undefined) payload.address_1 = sanitizePlainText(addr.address_1, 200);
+  if (addr.address_2 !== undefined) payload.address_2 = sanitizePlainText(addr.address_2, 200);
+  if (addr.city !== undefined) payload.city = sanitizePlainText(addr.city, 100);
+  if (addr.postcode !== undefined) payload.postcode = sanitizePlainText(addr.postcode, 30);
+  if (addr.email) payload.email = sanitizeEmail(addr.email);
+  if (addr.phone) payload.phone = sanitizePlainText(addr.phone, 40);
+  return payload;
+}
+
 export async function updateCartCustomer(
   cartToken: string | undefined,
-  address: Partial<CustomerAddress>
+  input: UpdateCartCustomerInput
 ): Promise<{ cart: CartState; cartToken: string }> {
   assertWooConfiguredInProd();
+
+  const hasSplitAddresses =
+    typeof input === 'object' &&
+    input !== null &&
+    ('shipping' in input || 'billing' in input);
+
+  const shippingInput = hasSplitAddresses
+    ? (input as { shipping?: Partial<CustomerAddress>; billing?: Partial<CustomerAddress> }).shipping ||
+      (input as { billing?: Partial<CustomerAddress> }).billing ||
+      {}
+    : (input as Partial<CustomerAddress>);
+  const billingInput = hasSplitAddresses
+    ? (input as { billing?: Partial<CustomerAddress> }).billing
+    : undefined;
 
   if (!isWooStoreConfigured()) {
     const { cart, cartToken: token } = getOrCreateDevCart(cartToken);
     devCartAddressStore.set(token, {
-      country: sanitizePlainText(address.country || 'NG', 10).toUpperCase() || 'NG',
-      state: sanitizePlainText(address.state || '', 80),
+      country: sanitizePlainText(shippingInput.country || 'NG', 10).toUpperCase() || 'NG',
+      state: sanitizePlainText(shippingInput.state || '', 80),
+      city: sanitizePlainText(shippingInput.city || '', 100),
+      address_1: sanitizePlainText(shippingInput.address_1 || '', 200),
+      postcode: sanitizePlainText(shippingInput.postcode || '', 30),
     });
     return { cart: recalculateDevCart(cart, token), cartToken: token };
   }
 
-  const countryCode = sanitizePlainText(address.country || 'NG', 10).toUpperCase() || 'NG';
-  const normalizedState = resolveWooStateCode(countryCode, address.state || '');
-  const postcodeFallback =
-    sanitizePlainText(address.postcode || '', 30) ||
-    (countryCode === 'GB'
-      ? 'SW1A 1AA'
-      : countryCode === 'US'
-        ? '10001'
-        : countryCode === 'CA'
-          ? 'M5V 2T6'
-          : countryCode === 'FR'
-            ? '75001'
-            : countryCode === 'DE'
-              ? '10115'
-              : countryCode === 'AE'
-                ? '00000'
-                : '');
-
-  const shippingPayload = {
-    first_name: sanitizePlainText(address.first_name || '', 80),
-    last_name: sanitizePlainText(address.last_name || '', 80),
-    address_1: sanitizePlainText(address.address_1 || '', 200),
-    address_2: sanitizePlainText(address.address_2 || '', 200),
-    city: sanitizePlainText(address.city || '', 100),
-    state: normalizedState,
-    postcode: postcodeFallback,
-    country: countryCode,
+  const shippingPayload = buildSanitizedStoreAddress(shippingInput, 'NG');
+  const bodyPayload: Record<string, unknown> = {
+    shipping_address: shippingPayload,
   };
+  if (billingInput) {
+    bodyPayload.billing_address = buildSanitizedStoreAddress(
+      billingInput,
+      shippingPayload.country || 'NG'
+    );
+  }
 
   const { data, cartToken: nextToken } = await mutateStoreApiCart(
     cartToken,
     'cart/update-customer',
-    {
-      billing_address: shippingPayload,
-      shipping_address: shippingPayload,
-    }
+    bodyPayload
   );
 
   return {

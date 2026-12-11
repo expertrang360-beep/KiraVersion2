@@ -21,8 +21,8 @@ export default defineConfig(() => {
           short_name: 'Kira Secret',
           description:
             'Refined botanical serums, barrier creams, and gentle cleansers crafted for radiant, resilient skin.',
-          theme_color: '#1C1917',
-          background_color: '#FAF8F5',
+          theme_color: '#172337',
+          background_color: '#FFFFFF',
           display: 'standalone',
           start_url: '/',
           scope: '/',

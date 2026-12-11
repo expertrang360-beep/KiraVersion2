@@ -21,6 +21,7 @@ interface WooGatewayRaw {
   method_supports?: string[];
   settings?: {
     instructions?: { value?: string };
+    accounts?: { value?: unknown };
   };
 }
 
@@ -31,56 +32,51 @@ const DEFAULT_PAYMENT_CONFIG: PaymentConfiguration = {
       type: 'online-gateway',
       title: 'Nomba Checkout (Cards, Bank Transfer & USSD)',
       description:
-        'Pay instantly online with debit cards, local bank transfer, or USSD via Nomba.',
+        'Pay with Card (Mastercard, Visa, Verve & Amex) and Bank Transfer payments via Nomba.',
       instructions:
-        'You will be redirected to Nomba Checkout to complete payment securely. Settlement is processed in NGN.',
+        'Complete payment securely via Nomba inline checkout or hosted checkout page.',
       enabled: true,
       isDefault: true,
       sortOrder: 1,
       supportedCurrencies: ['NGN'],
     },
     {
-      id: 'bank_transfer',
+      id: 'bacs',
       type: 'bank_transfer',
-      title: 'Direct Bank Transfer',
+      title: 'Direct Bank Transfer / MoneyGram, Ria & Western Union',
       description:
-        'Transfer directly into our corporate bank account using your Order Number as payment reference.',
+        'Pay directly via bank transfer or international remittance (Sendwave, WorldRemit, LemFi, Remitly, TapTap Send, Small World, MoneyGram, Ria, Western Union).',
       instructions:
-        'Make a direct transfer for the exact order total and include your Order Number in the transfer narration. Dispatch begins once funds clear.',
+        'Make your payment directly into our bank account. Please use your Order Number as the Payment Reference. Your order will not be shipped until the funds have cleared in our account.',
       enabled: true,
       isDefault: false,
       sortOrder: 2,
-      supportedCurrencies: ['NGN', 'USD', 'GBP'],
+      supportedCurrencies: ['NGN', 'USD', 'GBP', 'EUR'],
       bankAccounts: [
         {
-          id: 'acct-ngn-primary',
-          bankName: 'Zenith Bank PLC',
-          accountName: 'Kira Secret Skincare Ltd',
-          accountNumber: '1220489120',
+          id: 'acct-access-ngn',
+          bankName: 'Access Bank',
+          accountName: 'KIRASECRET SKINCARE',
+          accountNumber: '1486070367',
           currency: 'NGN',
-          routingOrSwift: '',
+          routingOrSwift: 'Sendwave / WorldRemit / Remitly / TapTap Send / LemFi',
+        },
+        {
+          id: 'acct-uba-remit',
+          bankName: 'United Bank for Africa (UBA)',
+          accountName: 'SAMUEL UGOCHUKWU KANU',
+          accountNumber: '2334898830',
+          currency: 'NGN',
+          routingOrSwift: 'MoneyGram / Ria / Western Union',
         },
       ],
-    },
-    {
-      id: 'western_union',
-      type: 'western_union',
-      title: 'Western Union',
-      description:
-        'International and diaspora money transfer via Western Union agent locations or online.',
-      instructions:
-        'Send the order amount to the receiver details provided after checkout, then share your 10-digit MTCN and Order Number with our concierge team for confirmation.',
-      enabled: true,
-      isDefault: false,
-      sortOrder: 3,
-      supportedCurrencies: ['USD', 'GBP', 'EUR', 'CAD'],
       remittanceDetails: {
-        receiverName: 'Kira Secret Skincare Fulfillment',
+        receiverName: 'SAMUEL UGOCHUKWU KANU (Access Bank: KIRASECRET SKINCARE)',
         receiverCity: 'Lagos',
         receiverCountry: 'Nigeria',
-        payoutCurrency: 'USD',
+        payoutCurrency: 'NGN / USD',
         mtcnInstruction:
-          'Email or WhatsApp your 10-digit MTCN, sender full name, and Order Number to customer care once sent.',
+          'Include your Order Number as payment reference. Contact +2347036535661 or Kirasecretskincare@gmail.com with transfer confirmation.',
       },
     },
   ],
@@ -92,6 +88,7 @@ function clonePaymentConfig(cfg: PaymentConfiguration): PaymentConfiguration {
 }
 
 let activePaymentConfig: PaymentConfiguration = clonePaymentConfig(DEFAULT_PAYMENT_CONFIG);
+let hasCustomAdminPaymentConfig = false;
 
 function sanitizeMethodId(raw: string, fallback: string): string {
   const cleaned = sanitizePlainText(raw, 48)
@@ -256,6 +253,7 @@ export function updatePaymentConfiguration(input: {
 
   sanitizedMethods.sort((a, b) => a.sortOrder - b.sortOrder);
 
+  hasCustomAdminPaymentConfig = true;
   activePaymentConfig = {
     methods: sanitizedMethods,
     updatedAt: new Date().toISOString(),
@@ -266,6 +264,7 @@ export function updatePaymentConfiguration(input: {
 }
 
 export function resetPaymentConfiguration(): PaymentConfiguration {
+  hasCustomAdminPaymentConfig = false;
   activePaymentConfig = clonePaymentConfig({
     ...DEFAULT_PAYMENT_CONFIG,
     updatedAt: new Date().toISOString(),
@@ -275,9 +274,15 @@ export function resetPaymentConfiguration(): PaymentConfiguration {
 }
 
 export function getConfiguredPaymentMethod(methodId: string): PaymentMethodConfig | null {
+  if (!hasCustomAdminPaymentConfig && isWooRestConfigured()) {
+    return null;
+  }
   const clean = sanitizePlainText(methodId, 60).toLowerCase();
+  const normalized = clean === 'bank_transfer' ? 'bacs' : clean;
   return (
-    activePaymentConfig.methods.find((m) => m.enabled && m.id.toLowerCase() === clean) || null
+    activePaymentConfig.methods.find(
+      (m) => m.enabled && (m.id.toLowerCase() === clean || m.id.toLowerCase() === normalized)
+    ) || null
   );
 }
 
@@ -294,6 +299,110 @@ function decodeEntities(str: string): string {
     .replace(/&ndash;/g, '–');
 }
 
+function stripHtmlTags(raw: string): string {
+  return decodeEntities(raw.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, ' '))
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function parseWooBacsDetails(g: WooGatewayRaw): {
+  bankAccounts: BankAccountDetail[];
+  remittanceDetails?: WesternUnionDetails;
+  instructions: string;
+  description: string;
+} {
+  const rawDescription = stripHtmlTags(g.description || '');
+  const rawInstructions = stripHtmlTags(g.settings?.instructions?.value || '');
+  const combined = `${rawDescription}\n${rawInstructions}`.trim();
+
+  const bankAccounts: BankAccountDetail[] = [];
+
+  // 1. Check structured WooCommerce settings.accounts if exposed by REST
+  const rawSettingsAccounts = g.settings?.accounts?.value;
+  if (Array.isArray(rawSettingsAccounts)) {
+    rawSettingsAccounts.forEach((entry, idx) => {
+      const a = (entry || {}) as Record<string, unknown>;
+      const accountNumber = sanitizePlainText(String(a.account_number || a.iban || ''), 48);
+      const bankName = sanitizePlainText(String(a.bank_name || ''), 100);
+      const accountName = sanitizePlainText(String(a.account_name || ''), 120);
+      if (accountNumber || bankName) {
+        bankAccounts.push({
+          id: `woo-bacs-${idx + 1}`,
+          bankName: bankName || 'Bank Account',
+          accountName: accountName || 'Kira Secret Skincare',
+          accountNumber,
+          currency: 'NGN',
+          routingOrSwift: sanitizePlainText(String(a.sort_code || a.bic || ''), 48),
+        });
+      }
+    });
+  }
+
+  // 2. Parse structured accounts written in WooCommerce BACS gateway description/instructions
+  if (bankAccounts.length === 0 && combined) {
+    const primaryMatch = combined.match(
+      /Name:\s*([A-Z0-9 .,'&-]+?)\s*Bank Name:\s*([A-Z0-9 .,'&-]+?)\s*Account Number:\s*(\d{8,16})/i
+    );
+    if (primaryMatch) {
+      bankAccounts.push({
+        id: 'woo-bacs-primary',
+        accountName: sanitizePlainText(primaryMatch[1], 120),
+        bankName: sanitizePlainText(primaryMatch[2], 100),
+        accountNumber: sanitizePlainText(primaryMatch[3], 48),
+        currency: 'NGN',
+        routingOrSwift: 'Direct Bank Transfer / Sendwave / WorldRemit / Remitly / TapTap Send / LemFi',
+      });
+    }
+
+    const remittanceMatch = combined.match(
+      /First name:\s*([A-Z0-9 .'-]+?)\s*Middle name:\s*([A-Z0-9 .'-]+?)\s*Surname:\s*([A-Z0-9 .'-]+?)\s*Account Number:\s*(\d{8,16})[\s\S]*?BANK name:\s*([A-Z0-9 .,'()&-]+?)(?=City|,|\n|$)/i
+    );
+    if (remittanceMatch) {
+      const fullName = [remittanceMatch[1], remittanceMatch[2], remittanceMatch[3]]
+        .map((p) => p.trim())
+        .filter(Boolean)
+        .join(' ');
+      bankAccounts.push({
+        id: 'woo-bacs-remittance',
+        accountName: sanitizePlainText(fullName, 120),
+        bankName: sanitizePlainText(remittanceMatch[5], 100),
+        accountNumber: sanitizePlainText(remittanceMatch[4], 48),
+        currency: 'NGN',
+        routingOrSwift: 'MoneyGram / Ria / Western Union',
+      });
+    }
+  }
+
+  const emailMatch = combined.match(/Email:\s*([^\s,;]+@[^\s,;]+)/i);
+  const phoneMatch = combined.match(/(?:Telephone|Phone number):\s*([+\d\s()-]{8,20})/i);
+
+  let remittanceDetails: WesternUnionDetails | undefined;
+  if (/money\s*gram|western\s*union|ria|sendwave|worldremit/i.test(combined)) {
+    const secondary = bankAccounts[1] || bankAccounts[0];
+    remittanceDetails = {
+      receiverName: secondary?.accountName || 'Kira Secret Skincare',
+      receiverCity: 'Lagos',
+      receiverCountry: 'Nigeria',
+      payoutCurrency: 'NGN / USD',
+      mtcnInstruction: [
+        phoneMatch ? `Tel: ${sanitizePlainText(phoneMatch[1], 30)}` : '',
+        emailMatch ? `Email: ${sanitizePlainText(emailMatch[1], 80)}` : '',
+        'Include your Order Number as payment reference.',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    };
+  }
+
+  return {
+    bankAccounts,
+    remittanceDetails,
+    instructions: rawInstructions || rawDescription,
+    description: rawDescription,
+  };
+}
+
 function mapAdminMethodToGateway(method: PaymentMethodConfig, nombaReady: boolean): PaymentGatewayInfo {
   const isNomba = method.type === 'online-gateway' || method.id.toLowerCase().includes('nomba');
   return {
@@ -306,13 +415,13 @@ function mapAdminMethodToGateway(method: PaymentMethodConfig, nombaReady: boolea
     isDefault: Boolean(method.isDefault),
     supportsStoreApi: false,
     requiresServerBridge: isNomba,
-    configured: isNomba ? nombaReady : true,
+    configured: isNomba ? nombaReady || isWooRestConfigured() : true,
     supportedCurrencies: method.supportedCurrencies,
     bankAccounts: method.bankAccounts,
     remittanceDetails: method.remittanceDetails,
     configurationNotes:
-      isNomba && !nombaReady
-        ? 'Nomba API keys await server configuration. Choose Direct Bank Transfer or Western Union if paying manually.'
+      isNomba && !nombaReady && !isWooRestConfigured()
+        ? 'Nomba API keys await server configuration. Choose Direct Bank Transfer if paying manually.'
         : undefined,
   };
 }
@@ -332,51 +441,121 @@ export async function inspectPaymentGateways(): Promise<PaymentGatewayInfo[]> {
   }
 
   const cached = catalogCache.get<PaymentGatewayInfo[]>('payment:gateways');
-  if (cached) return cached;
+  if (cached && !hasCustomAdminPaymentConfig) return cached;
 
   const { data } = await wooRestRequest<WooGatewayRaw[]>('payment_gateways');
   const wooEnabled = data.filter((g) => g.enabled);
 
   const byId = new Map<string, PaymentGatewayInfo>();
 
-  // Start with admin-configured methods so custom titles/instructions/bank accounts/Western Union apply cleanly
-  for (const m of configuredMethods) {
-    if (m.enabled) {
-      byId.set(m.id.toLowerCase(), mapAdminMethodToGateway(m, nombaReady));
-    }
-  }
-
-  // Merge live WooCommerce gateways unless explicitly disabled in admin configuration
+  // Map live WooCommerce gateways first so store bank details & Nomba stay authentic
   for (const g of wooEnabled) {
     const key = g.id.toLowerCase();
-    const adminOverride = configuredMethods.find((m) => m.id.toLowerCase() === key);
-    if (adminOverride && !adminOverride.enabled) {
+    const adminOverride = hasCustomAdminPaymentConfig
+      ? configuredMethods.find(
+          (m) => m.id.toLowerCase() === key || (key === 'bacs' && m.id.toLowerCase() === 'bank_transfer')
+        )
+      : undefined;
+
+    if (adminOverride) {
+      if (!adminOverride.enabled) continue;
+      byId.set(key, {
+        ...mapAdminMethodToGateway(adminOverride, nombaReady),
+        id: g.id,
+      });
       continue;
     }
-    if (!byId.has(key)) {
-      const isNomba = key.includes('nomba');
-      const supportsBlocks = Boolean(g.method_supports?.includes('woocommerce_blocks'));
-      const rawDesc = g.settings?.instructions?.value || g.description || '';
-      byId.set(key, {
-        id: g.id,
-        type: isNomba ? 'online-gateway' : key === 'bacs' ? 'bank_transfer' : 'custom',
-        title: decodeEntities(sanitizePlainText(g.title, 160)),
-        description: decodeEntities(sanitizePlainText(rawDesc.replace(/<[^>]+>/g, ' '), 1200)),
-        enabled: g.enabled,
-        supportsStoreApi: supportsBlocks,
-        requiresServerBridge: isNomba && !supportsBlocks,
-        configured: isNomba ? nombaReady || supportsBlocks : true,
-        configurationNotes:
-          isNomba && !supportsBlocks && !nombaReady
-            ? 'Online card payment via Nomba awaits server API keys, or choose Direct Bank Transfer or Western Union to complete your order now.'
-            : undefined,
-      });
+
+    const isNomba = key.includes('nomba');
+    const isBacs = key === 'bacs' || key.includes('bank');
+    const supportsBlocks = Boolean(g.method_supports?.includes('woocommerce_blocks'));
+    const bacsParsed = isBacs ? parseWooBacsDetails(g) : null;
+    const rawDesc = stripHtmlTags(g.description || '');
+    const rawInstr = stripHtmlTags(g.settings?.instructions?.value || '');
+
+    byId.set(key, {
+      id: g.id,
+      type: isNomba ? 'online-gateway' : isBacs ? 'bank_transfer' : 'custom',
+      title: decodeEntities(sanitizePlainText(g.title, 160)),
+      description: bacsParsed?.description || rawDesc,
+      instructions: bacsParsed?.instructions || rawInstr || rawDesc,
+      enabled: g.enabled,
+      isDefault: isNomba,
+      supportsStoreApi: supportsBlocks,
+      requiresServerBridge: isNomba,
+      configured: isNomba ? nombaReady || isWooRestConfigured(cfg) || supportsBlocks : true,
+      supportedCurrencies: isNomba ? ['NGN'] : ['NGN', 'USD', 'GBP', 'EUR'],
+      ...(bacsParsed?.bankAccounts.length ? { bankAccounts: bacsParsed.bankAccounts } : {}),
+      ...(bacsParsed?.remittanceDetails ? { remittanceDetails: bacsParsed.remittanceDetails } : {}),
+    });
+  }
+
+  // Include any additional admin-only custom methods when explicitly customized
+  if (hasCustomAdminPaymentConfig) {
+    for (const m of configuredMethods) {
+      const key = m.id.toLowerCase();
+      if (!m.enabled) continue;
+      if (key === 'bank_transfer' && byId.has('bacs')) continue;
+      if (!byId.has(key)) {
+        byId.set(key, mapAdminMethodToGateway(m, nombaReady));
+      }
     }
   }
 
-  const mapped = Array.from(byId.values());
+  const mapped = Array.from(byId.values()).sort((a, b) => {
+    if (a.isDefault && !b.isDefault) return -1;
+    if (!a.isDefault && b.isDefault) return 1;
+    if (a.id === 'nomba') return -1;
+    if (b.id === 'nomba') return 1;
+    return 0;
+  });
   catalogCache.set('payment:gateways', mapped, 1000 * 60 * 5);
   return mapped;
+}
+
+export async function inspectPaymentTokenCapabilities(): Promise<{
+  supported: boolean;
+  reason: string;
+  supportedGateways: Array<{ id: string; title: string; supportsTokenization: boolean }>;
+}> {
+  const cfg = getServerConfig();
+  if (!isWooRestConfigured(cfg)) {
+    const publicGateways = await inspectPaymentGateways().catch(() => []);
+    return {
+      supported: false,
+      reason:
+        'Saved payment method tokenization is not enabled on the active payment gateways (Nomba Checkout Redirect, Direct Bank Transfer, and Western Union). Payment details are entered securely during checkout without storing card numbers.',
+      supportedGateways: publicGateways.map((g) => ({
+        id: g.id,
+        title: g.title,
+        supportsTokenization: false,
+      })),
+    };
+  }
+
+  try {
+    const { data } = await wooRestRequest<WooGatewayRaw[]>('payment_gateways');
+    const enabledGateways = data.filter((g) => g.enabled);
+    const supportedGateways = enabledGateways.map((g) => ({
+      id: g.id,
+      title: decodeEntities(sanitizePlainText(g.title, 120)),
+      supportsTokenization: Boolean(g.method_supports?.includes('tokenization')),
+    }));
+    const anySupported = supportedGateways.some((g) => g.supportsTokenization);
+    return {
+      supported: anySupported,
+      reason: anySupported
+        ? 'Tokenized payment methods are supported by an active WooCommerce gateway.'
+        : 'None of the currently enabled WooCommerce payment gateways support saved card tokenization. You can pay securely at checkout using Nomba Checkout, Direct Bank Transfer, or Western Union.',
+      supportedGateways,
+    };
+  } catch {
+    return {
+      supported: false,
+      reason: 'Unable to verify gateway tokenization capabilities right now.',
+      supportedGateways: [],
+    };
+  }
 }
 
 async function getNombaAccessToken(): Promise<string> {
@@ -414,6 +593,165 @@ async function getNombaAccessToken(): Promise<string> {
   return token;
 }
 
+export function extractAllowedNombaCheckoutUrl(rawUrl: unknown): string | null {
+  if (typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return null;
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'pay.nomba.com' || host === 'sandbox.nomba.com' || host.endsWith('.nomba.com')) {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function mergeSetCookieJar(
+  jar: Map<string, string>,
+  headers: Headers
+): void {
+  const list =
+    (headers as unknown as { getSetCookie?: () => string[] }).getSetCookie?.() || [];
+  for (const raw of list) {
+    const pair = raw.split(';')[0] || '';
+    const eqIdx = pair.indexOf('=');
+    if (eqIdx > 0) {
+      const k = pair.slice(0, eqIdx).trim();
+      const v = pair.slice(eqIdx + 1).trim();
+      jar.set(k, `${k}=${v}`);
+    }
+  }
+}
+
+async function initiateWooCommerceOrderPayNomba(
+  orderId: number,
+  orderKey: string,
+  billingEmail?: string
+): Promise<{
+  checkoutLink: string;
+  orderReference: string;
+  source: 'woocommerce-nomba-gateway';
+}> {
+  const cfg = getServerConfig();
+  if (!cfg.woo.storeUrl || !orderKey) {
+    throw new UpstreamApiError(
+      'Unable to connect to WooCommerce Nomba payment gateway for this order.',
+      503,
+      'NOMBA_NOT_CONFIGURED'
+    );
+  }
+
+  const cleanKey = sanitizePlainText(orderKey, 120);
+  const payUrl = `${cfg.woo.storeUrl}/checkout/order-pay/${encodeURIComponent(String(orderId))}/?pay_for_order=true&key=${encodeURIComponent(cleanKey)}`;
+  const cookieJar = new Map<string, string>();
+
+  const pageResp = await fetchWithTimeout(
+    payUrl,
+    {
+      method: 'GET',
+      headers: { Accept: 'text/html' },
+    },
+    15000
+  );
+
+  if (!pageResp.ok) {
+    throw new UpstreamApiError(
+      'Unable to load the order payment session from WooCommerce.',
+      502,
+      'WOO_ORDER_PAY_LOAD_FAILED'
+    );
+  }
+
+  mergeSetCookieJar(cookieJar, pageResp.headers);
+  let html = await pageResp.text();
+
+  // WooCommerce requires billing email confirmation on older guest order-pay links
+  let nonceMatch = html.match(/name=["']woocommerce-pay-nonce["']\s+value=["']([^"']+)["']/i);
+  if (!nonceMatch?.[1] && /check_submission/i.test(html) && billingEmail) {
+    const checkNonce = html.match(
+      /name=["']check_submission["']\s+value=["']([^"']+)["']/i
+    )?.[1];
+    if (checkNonce) {
+      const verifyForm = new URLSearchParams({
+        check_submission: checkNonce,
+        _wp_http_referer: `/checkout/order-pay/${orderId}/?pay_for_order=true&key=${cleanKey}`,
+        email: billingEmail,
+        verify: '1',
+      });
+      const verifyResp = await fetchWithTimeout(
+        payUrl,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            ...(cookieJar.size ? { Cookie: Array.from(cookieJar.values()).join('; ') } : {}),
+          },
+          body: verifyForm.toString(),
+        },
+        15000
+      );
+      mergeSetCookieJar(cookieJar, verifyResp.headers);
+      html = await verifyResp.text();
+      nonceMatch = html.match(/name=["']woocommerce-pay-nonce["']\s+value=["']([^"']+)["']/i);
+    }
+  }
+
+  if (!nonceMatch?.[1]) {
+    throw new UpstreamApiError(
+      'Order payment session could not be initialized on WooCommerce.',
+      502,
+      'WOO_ORDER_PAY_NONCE_MISSING'
+    );
+  }
+
+  const form = new URLSearchParams({
+    payment_method: 'nomba',
+    woocommerce_pay: '1',
+    'woocommerce-pay-nonce': nonceMatch[1],
+    _wp_http_referer: `/checkout/order-pay/${orderId}/?pay_for_order=true&key=${cleanKey}`,
+    terms: 'on',
+    'terms-field': '1',
+  });
+
+  const postResp = await fetchWithTimeout(
+    payUrl,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        ...(cookieJar.size ? { Cookie: Array.from(cookieJar.values()).join('; ') } : {}),
+      },
+      body: form.toString(),
+      redirect: 'manual',
+    },
+    18000
+  );
+
+  const location = postResp.headers.get('location') || '';
+  const safeCheckoutLink = extractAllowedNombaCheckoutUrl(location);
+  if (!safeCheckoutLink) {
+    throw new UpstreamApiError(
+      'WooCommerce Nomba gateway did not return a valid Nomba checkout session URL.',
+      502,
+      'NOMBA_LINK_MISSING'
+    );
+  }
+
+  const parsed = new URL(safeCheckoutLink);
+  const pathParts = parsed.pathname.split('/').filter(Boolean);
+  const orderReference = sanitizePlainText(pathParts[pathParts.length - 1] || `WOO-${orderId}`, 120);
+
+  return {
+    checkoutLink: safeCheckoutLink,
+    orderReference,
+    source: 'woocommerce-nomba-gateway',
+  };
+}
+
 export async function initiateNombaPayment(input: {
   orderId: number;
   customerEmail: string;
@@ -421,21 +759,27 @@ export async function initiateNombaPayment(input: {
 }): Promise<{
   checkoutLink: string;
   orderReference: string;
+  source: 'nomba-direct' | 'woocommerce-nomba-gateway';
 }> {
   const cfg = getServerConfig();
-  if (!isNombaConfigured(cfg)) {
-    throw new UpstreamApiError(
-      'Nomba payment credentials are not configured yet. Configure NOMBA_CLIENT_ID, NOMBA_SECRET_KEY, and NOMBA_ACCOUNT_ID to initiate live checkout.',
-      503,
-      'NOMBA_NOT_CONFIGURED'
-    );
-  }
-
   const order = await getOrderForPaymentVerification(input.orderId);
   const amount = Number(order.total);
   const currency = order.currency || 'NGN';
   if (!Number.isFinite(amount) || amount <= 0) {
     throw new UpstreamApiError('Invalid order amount for payment.', 400, 'INVALID_AMOUNT');
+  }
+
+  if (!isNombaConfigured(cfg)) {
+    const wooOrderKey = 'order_key' in order && order.order_key ? String(order.order_key) : '';
+    const orderBillingEmail = order.billing?.email || input.customerEmail;
+    if (wooOrderKey && cfg.woo.storeUrl) {
+      return initiateWooCommerceOrderPayNomba(input.orderId, wooOrderKey, orderBillingEmail);
+    }
+    throw new UpstreamApiError(
+      'Nomba payment credentials are not configured yet. Configure NOMBA_CLIENT_ID, NOMBA_SECRET_KEY, and NOMBA_ACCOUNT_ID to initiate live checkout.',
+      503,
+      'NOMBA_NOT_CONFIGURED'
+    );
   }
 
   const orderReference = `KIRA-${input.orderId}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
@@ -469,13 +813,15 @@ export async function initiateNombaPayment(input: {
     data?: { checkoutLink?: string; orderReference?: string };
   };
 
-  if (!data?.data?.checkoutLink) {
-    throw new UpstreamApiError('Nomba did not return a checkout link.', 502, 'NOMBA_LINK_MISSING');
+  const safeCheckoutLink = extractAllowedNombaCheckoutUrl(data?.data?.checkoutLink);
+  if (!safeCheckoutLink) {
+    throw new UpstreamApiError('Nomba did not return a valid checkout link.', 502, 'NOMBA_LINK_MISSING');
   }
 
   return {
-    checkoutLink: data.data.checkoutLink,
-    orderReference: data.data.orderReference || orderReference,
+    checkoutLink: safeCheckoutLink,
+    orderReference: data.data?.orderReference || orderReference,
+    source: 'nomba-direct',
   };
 }
 
@@ -505,11 +851,17 @@ export async function verifyAndSettleNombaTransaction(input: {
   }
 
   if (!isNombaConfigured(cfg)) {
-    throw new UpstreamApiError(
-      'Nomba verification cannot run until NOMBA_CLIENT_ID, NOMBA_SECRET_KEY, and NOMBA_ACCOUNT_ID are configured.',
-      503,
-      'NOMBA_NOT_CONFIGURED'
-    );
+    const order = await getOrderForPaymentVerification(input.orderId);
+    const status = String(order.status || 'pending').toLowerCase();
+    const isPaid = status === 'processing' || status === 'completed';
+    return {
+      verified: isPaid,
+      alreadyProcessed: isPaid,
+      status,
+      message: isPaid
+        ? 'Payment has been confirmed in WooCommerce.'
+        : 'Payment is awaiting confirmation from Nomba. Complete your transaction in the checkout window, then refresh status.',
+    };
   }
 
   const order = await getOrderForPaymentVerification(input.orderId);

@@ -37,7 +37,6 @@ export function ProductQuickViewModal() {
     navigate,
     showToast,
     formatPrice,
-    shippingConfig,
     recordProductView,
   } = useStore();
 
@@ -212,18 +211,18 @@ export function ProductQuickViewModal() {
       <div
         aria-hidden="true"
         onClick={closeProductModal}
-        className="fixed inset-0 bg-[#1C1917]/55 dark:bg-black/75 backdrop-blur-xs"
+        className="fixed inset-0 bg-[#172337]/55 dark:bg-black/75 backdrop-blur-xs"
       />
 
       <div
         role="dialog"
         aria-modal="true"
         aria-label={product ? product.name : 'Product details'}
-        className="relative w-full max-w-4xl max-h-[92vh] bg-[#FAF8F5] dark:bg-[#12100E] border border-[#E6DFD5] dark:border-[#322C26] rounded-xl shadow-2xl flex flex-col overflow-hidden"
+        className="relative w-full max-w-4xl max-h-[92vh] bg-[#FFFFFF] dark:bg-[#0B111D] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl shadow-2xl flex flex-col overflow-hidden"
       >
         {/* Modal Header Bar */}
-        <div className="px-5 py-3.5 border-b border-[#E6DFD5] dark:border-[#322C26] flex items-center justify-between gap-4 bg-white/70 dark:bg-[#1B1815]/90">
-          <div className="min-w-0 flex items-center gap-2 text-xs text-[#57534E] dark:text-[#B5ABA0] truncate">
+        <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-[#25344D] flex items-center justify-between gap-4 bg-white/70 dark:bg-[#131C2E]/90">
+          <div className="min-w-0 flex items-center gap-2 text-xs text-[#526075] dark:text-[#94A3B8] truncate">
             <span className="uppercase tracking-wider truncate">
               {product?.categories[0]?.name || 'Skincare Formulation'}
             </span>
@@ -239,7 +238,7 @@ export function ProductQuickViewModal() {
               <button
                 type="button"
                 onClick={() => navigate(`/product/${product.slug}`)}
-                className="hidden sm:inline-flex items-center gap-1 text-xs text-[#7C5C3E] dark:text-[#C7A07A] hover:underline px-2 py-1"
+                className="hidden sm:inline-flex items-center gap-1 text-xs text-[#2370F4] dark:text-[#60A5FA] hover:underline px-2 py-1"
               >
                 <span>Full Page</span>
                 <ExternalLink className="w-3 h-3" />
@@ -249,7 +248,7 @@ export function ProductQuickViewModal() {
               type="button"
               onClick={closeProductModal}
               aria-label="Close product modal"
-              className="p-1.5 text-[#57534E] dark:text-[#B5ABA0] hover:text-[#1C1917] dark:hover:text-[#F5F1EB] rounded-md"
+              className="p-1.5 text-[#526075] dark:text-[#94A3B8] hover:text-[#172337] dark:hover:text-[#F8FAFC] rounded-md"
             >
               <X className="w-5 h-5" />
             </button>
@@ -260,11 +259,11 @@ export function ProductQuickViewModal() {
         <div className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-8">
           {!product ? (
             <div className="grid grid-cols-1 md:grid-cols-12 gap-8 animate-pulse">
-              <div className="md:col-span-6 aspect-[4/3] bg-[#F3EFE9] dark:bg-[#1B1815] rounded-xl" />
+              <div className="md:col-span-6 aspect-[4/3] bg-[#F4F7FC] dark:bg-[#131C2E] rounded-xl" />
               <div className="md:col-span-6 space-y-4">
-                <div className="h-7 w-3/4 bg-[#F3EFE9] dark:bg-[#1B1815] rounded" />
-                <div className="h-6 w-1/3 bg-[#F3EFE9] dark:bg-[#1B1815] rounded" />
-                <div className="h-20 w-full bg-[#F3EFE9] dark:bg-[#1B1815] rounded" />
+                <div className="h-7 w-3/4 bg-[#F4F7FC] dark:bg-[#131C2E] rounded" />
+                <div className="h-6 w-1/3 bg-[#F4F7FC] dark:bg-[#131C2E] rounded" />
+                <div className="h-20 w-full bg-[#F4F7FC] dark:bg-[#131C2E] rounded" />
               </div>
             </div>
           ) : (
@@ -272,7 +271,7 @@ export function ProductQuickViewModal() {
               <div className="grid grid-cols-1 md:grid-cols-12 gap-7 items-start">
                 {/* Gallery */}
                 <div className="md:col-span-6 space-y-3">
-                  <div className="aspect-[4/3] w-full rounded-xl overflow-hidden bg-[#F3EFE9] dark:bg-[#1B1815]">
+                  <div className="aspect-[4/3] w-full rounded-xl overflow-hidden bg-[#F4F7FC] dark:bg-[#131C2E]">
                     <SmartImage
                       src={galleryImages[activeImageIdx]?.src}
                       alt={galleryImages[activeImageIdx]?.alt || product.name}
@@ -290,8 +289,8 @@ export function ProductQuickViewModal() {
                           onClick={() => setActiveImageIdx(idx)}
                           className={`aspect-[4/3] rounded-md overflow-hidden border transition-colors ${
                             activeImageIdx === idx
-                              ? 'border-[#1C1917] dark:border-[#F5F1EB]'
-                              : 'border-[#E6DFD5] dark:border-[#322C26] opacity-75 hover:opacity-100'
+                              ? 'border-[#172337] dark:border-[#F8FAFC]'
+                              : 'border-[#E2E8F0] dark:border-[#25344D] opacity-75 hover:opacity-100'
                           }`}
                         >
                           <SmartImage src={img.src} alt={img.alt || product.name} />
@@ -304,26 +303,26 @@ export function ProductQuickViewModal() {
                 {/* Purchase Details */}
                 <div className="md:col-span-6 space-y-5">
                   <div>
-                    <h2 className="font-display text-2xl sm:text-3xl text-[#1C1917] dark:text-[#F5F1EB] leading-tight">
+                    <h2 className="font-display text-2xl sm:text-3xl text-[#172337] dark:text-[#F8FAFC] leading-tight">
                       {product.name}
                     </h2>
 
                     <div className="mt-2.5 flex items-center justify-between gap-4">
                       <div className="flex items-baseline gap-2.5 tabular-nums">
-                        <span className="text-xl font-semibold text-[#1C1917] dark:text-[#F5F1EB]">
+                        <span className="text-xl font-semibold text-[#172337] dark:text-[#F8FAFC]">
                           {formatPrice(displayPrice)}
                         </span>
                         {displayOnSale && displayRegular && (
-                          <span className="text-sm text-[#57534E] dark:text-[#B5ABA0] line-through">
+                          <span className="text-sm text-[#526075] dark:text-[#94A3B8] line-through">
                             {formatPrice(displayRegular)}
                           </span>
                         )}
                       </div>
 
                       {(reviews.length > 0 || product.rating_count > 0) && (
-                        <div className="flex items-center gap-1 text-xs text-[#57534E] dark:text-[#B5ABA0] tabular-nums">
-                          <Star className="w-3.5 h-3.5 text-[#7C5C3E] dark:text-[#C7A07A]" fill="currentColor" />
-                          <span className="font-medium text-[#1C1917] dark:text-[#F5F1EB]">
+                        <div className="flex items-center gap-1 text-xs text-[#526075] dark:text-[#94A3B8] tabular-nums">
+                          <Star className="w-3.5 h-3.5 text-[#2370F4] dark:text-[#60A5FA]" fill="currentColor" />
+                          <span className="font-medium text-[#172337] dark:text-[#F8FAFC]">
                             {product.average_rating}
                           </span>
                           <span>({reviews.length || product.rating_count})</span>
@@ -332,7 +331,7 @@ export function ProductQuickViewModal() {
                     </div>
 
                     {product.short_description && (
-                      <p className="mt-3 text-sm text-[#57534E] dark:text-[#B5ABA0] leading-relaxed">
+                      <p className="mt-3 text-sm text-[#526075] dark:text-[#94A3B8] leading-relaxed">
                         {product.short_description}
                       </p>
                     )}
@@ -345,11 +344,11 @@ export function ProductQuickViewModal() {
                       .map((attr) => (
                         <div
                           key={attr.name}
-                          className="space-y-2 pt-3 border-t border-[#E6DFD5] dark:border-[#322C26]"
+                          className="space-y-2 pt-3 border-t border-[#E2E8F0] dark:border-[#25344D]"
                         >
-                          <span className="block text-xs font-medium uppercase tracking-wide text-[#57534E] dark:text-[#B5ABA0]">
+                          <span className="block text-xs font-medium uppercase tracking-wide text-[#526075] dark:text-[#94A3B8]">
                             {attr.name}:{' '}
-                            <span className="text-[#1C1917] dark:text-[#F5F1EB]">
+                            <span className="text-[#172337] dark:text-[#F8FAFC]">
                               {selectedOptions[attr.name]}
                             </span>
                           </span>
@@ -365,8 +364,8 @@ export function ProductQuickViewModal() {
                                   }
                                   className={`px-3.5 py-1.5 text-xs font-medium rounded-md border transition-colors ${
                                     selected
-                                      ? 'bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] border-[#1C1917] dark:border-[#F5F1EB]'
-                                      : 'bg-white dark:bg-[#221E1A] text-[#1C1917] dark:text-[#F5F1EB] border-[#E6DFD5] dark:border-[#322C26] hover:border-[#1C1917] dark:hover:border-[#F5F1EB]'
+                                      ? 'bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] border-[#172337] dark:border-[#F8FAFC]'
+                                      : 'bg-white dark:bg-[#172337] text-[#172337] dark:text-[#F8FAFC] border-[#E2E8F0] dark:border-[#25344D] hover:border-[#172337] dark:hover:border-[#F8FAFC]'
                                   }`}
                                 >
                                   {opt}
@@ -378,19 +377,19 @@ export function ProductQuickViewModal() {
                       ))}
 
                   {/* Quantity & Dual Actions (Add to Bag + Instant Order Modal) */}
-                  <div className="pt-3 border-t border-[#E6DFD5] dark:border-[#322C26] space-y-3">
+                  <div className="pt-3 border-t border-[#E2E8F0] dark:border-[#25344D] space-y-3">
                     <div className="flex items-stretch gap-2.5">
-                      <div className="inline-flex items-center border border-[#E6DFD5] dark:border-[#322C26] bg-white dark:bg-[#221E1A] rounded-md">
+                      <div className="inline-flex items-center border border-[#E2E8F0] dark:border-[#25344D] bg-white dark:bg-[#172337] rounded-md">
                         <button
                           type="button"
                           disabled={isOutOfStock || quantity <= 1}
                           onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                           aria-label="Decrease quantity"
-                          className="w-9 h-11 flex items-center justify-center text-[#1C1917] dark:text-[#F5F1EB] disabled:opacity-40"
+                          className="w-9 h-11 flex items-center justify-center text-[#172337] dark:text-[#F8FAFC] disabled:opacity-40"
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
-                        <span className="w-9 text-center text-xs font-medium tabular-nums text-[#1C1917] dark:text-[#F5F1EB]">
+                        <span className="w-9 text-center text-xs font-medium tabular-nums text-[#172337] dark:text-[#F8FAFC]">
                           {quantity}
                         </span>
                         <button
@@ -398,7 +397,7 @@ export function ProductQuickViewModal() {
                           disabled={isOutOfStock}
                           onClick={() => setQuantity((q) => Math.min(20, q + 1))}
                           aria-label="Increase quantity"
-                          className="w-9 h-11 flex items-center justify-center text-[#1C1917] dark:text-[#F5F1EB] disabled:opacity-40"
+                          className="w-9 h-11 flex items-center justify-center text-[#172337] dark:text-[#F8FAFC] disabled:opacity-40"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -408,7 +407,7 @@ export function ProductQuickViewModal() {
                         type="button"
                         disabled={isOutOfStock || adding || buying}
                         onClick={handleAdd}
-                        className="flex-1 h-11 px-4 border border-[#1C1917] dark:border-[#F5F1EB] text-[#1C1917] dark:text-[#F5F1EB] text-xs sm:text-sm font-medium rounded-md hover:bg-white dark:hover:bg-[#221E1A] disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
+                        className="flex-1 h-11 px-4 border border-[#172337] dark:border-[#F8FAFC] text-[#172337] dark:text-[#F8FAFC] text-xs sm:text-sm font-medium rounded-md hover:bg-white dark:hover:bg-[#172337] disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
                       >
                         <ShoppingBag className="w-4 h-4" />
                         <span>{isOutOfStock ? 'Sold Out' : adding ? 'Adding...' : 'Add to Bag'}</span>
@@ -419,7 +418,7 @@ export function ProductQuickViewModal() {
                       type="button"
                       disabled={isOutOfStock || buying}
                       onClick={handleBuyNow}
-                      className="w-full h-11 px-5 bg-[#1C1917] dark:bg-[#F5F1EB] text-[#FAF8F5] dark:text-[#12100E] text-xs sm:text-sm font-medium rounded-md hover:bg-[#332E2A] dark:hover:bg-[#E6DFD5] disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
+                      className="w-full h-11 px-5 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs sm:text-sm font-medium rounded-md hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
                     >
                       <Zap className="w-4 h-4" />
                       <span>{buying ? 'Preparing Order...' : 'Order Now in Modal'}</span>
@@ -430,7 +429,7 @@ export function ProductQuickViewModal() {
                       <button
                         type="button"
                         onClick={() => toggleWishlist(product.id)}
-                        className="inline-flex items-center gap-1.5 text-[#57534E] dark:text-[#B5ABA0] hover:text-[#1C1917] dark:hover:text-[#F5F1EB]"
+                        className="inline-flex items-center gap-1.5 text-[#526075] dark:text-[#94A3B8] hover:text-[#172337] dark:hover:text-[#F8FAFC]"
                       >
                         <Heart className="w-3.5 h-3.5" fill={isWishlisted ? 'currentColor' : 'none'} />
                         <span>{isWishlisted ? 'Saved to Wishlist' : 'Save to Wishlist'}</span>
@@ -438,7 +437,7 @@ export function ProductQuickViewModal() {
                       <button
                         type="button"
                         onClick={() => toggleCompare(product.id)}
-                        className="inline-flex items-center gap-1.5 text-[#57534E] dark:text-[#B5ABA0] hover:text-[#1C1917] dark:hover:text-[#F5F1EB]"
+                        className="inline-flex items-center gap-1.5 text-[#526075] dark:text-[#94A3B8] hover:text-[#172337] dark:hover:text-[#F8FAFC]"
                       >
                         <Scale className="w-3.5 h-3.5" />
                         <span>{isCompared ? 'In Comparison' : 'Compare'}</span>
@@ -446,7 +445,7 @@ export function ProductQuickViewModal() {
                       <button
                         type="button"
                         onClick={() => navigate(`/product/${product.slug}`)}
-                        className="sm:hidden inline-flex items-center gap-1 text-[#7C5C3E] dark:text-[#C7A07A]"
+                        className="sm:hidden inline-flex items-center gap-1 text-[#2370F4] dark:text-[#60A5FA]"
                       >
                         <span>Full Details</span>
                         <ExternalLink className="w-3 h-3" />
@@ -454,23 +453,29 @@ export function ProductQuickViewModal() {
                     </div>
                   </div>
 
-                  {/* Dispatch Note & Formula Info */}
-                  <div className="pt-3 border-t border-[#E6DFD5] dark:border-[#322C26] text-xs text-[#57534E] dark:text-[#B5ABA0] space-y-2">
+                  {/* Shipping Weight & Formula Info */}
+                  <div className="pt-3 border-t border-[#E2E8F0] dark:border-[#25344D] text-xs text-[#526075] dark:text-[#94A3B8] space-y-2">
                     <p>
-                      Dispatch window:{' '}
-                      <strong className="text-[#1C1917] dark:text-[#F5F1EB]">
-                        {shippingConfig?.rules.estimatedDispatchWindow || '24–48 business hours'}
-                      </strong>
+                      {product.virtual ? (
+                        <strong className="text-[#172337] dark:text-[#F8FAFC]">
+                          Digital item — no physical shipping required.
+                        </strong>
+                      ) : (
+                        <>
+                          Shipping rates are calculated live at checkout via WooCommerce
+                          {product.formatted_weight ? ` · Package weight: ${product.formatted_weight}` : ''}.
+                        </>
+                      )}
                     </p>
                     {product.ingredients && (
                       <p>
-                        <strong className="text-[#1C1917] dark:text-[#F5F1EB]">Ingredients:</strong>{' '}
+                        <strong className="text-[#172337] dark:text-[#F8FAFC]">Ingredients:</strong>{' '}
                         {product.ingredients}
                       </p>
                     )}
                     {product.usage_instructions && (
                       <p>
-                        <strong className="text-[#1C1917] dark:text-[#F5F1EB]">How to use:</strong>{' '}
+                        <strong className="text-[#172337] dark:text-[#F8FAFC]">How to use:</strong>{' '}
                         {product.usage_instructions}
                       </p>
                     )}
@@ -480,15 +485,15 @@ export function ProductQuickViewModal() {
 
               {/* Hydrated Customer Reviews Snapshot */}
               {reviews.length > 0 && (
-                <div className="pt-5 border-t border-[#E6DFD5] dark:border-[#322C26] space-y-3">
+                <div className="pt-5 border-t border-[#E2E8F0] dark:border-[#25344D] space-y-3">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1C1917] dark:text-[#F5F1EB]">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#172337] dark:text-[#F8FAFC]">
                       Customer Reviews ({reviews.length})
                     </h3>
                     <button
                       type="button"
                       onClick={() => navigate(`/product/${product.slug}`)}
-                      className="text-xs underline text-[#7C5C3E] dark:text-[#C7A07A]"
+                      className="text-xs underline text-[#2370F4] dark:text-[#60A5FA]"
                     >
                       Read all &amp; write review
                     </button>
@@ -497,9 +502,9 @@ export function ProductQuickViewModal() {
                     {reviews.slice(0, 2).map((rev) => (
                       <div
                         key={rev.id}
-                        className="bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-lg p-3.5 text-xs space-y-1.5"
+                        className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg p-3.5 text-xs space-y-1.5"
                       >
-                        <div className="flex items-center gap-1 text-[#7C5C3E] dark:text-[#C7A07A]">
+                        <div className="flex items-center gap-1 text-[#2370F4] dark:text-[#60A5FA]">
                           {Array.from({ length: 5 }).map((_, i) => (
                             <Star
                               key={i}
@@ -508,8 +513,8 @@ export function ProductQuickViewModal() {
                             />
                           ))}
                         </div>
-                        <p className="text-[#1C1917] dark:text-[#F5F1EB] line-clamp-2">{rev.review}</p>
-                        <p className="text-[#57534E] dark:text-[#B5ABA0]">{rev.reviewer}</p>
+                        <p className="text-[#172337] dark:text-[#F8FAFC] line-clamp-2">{rev.review}</p>
+                        <p className="text-[#526075] dark:text-[#94A3B8]">{rev.reviewer}</p>
                       </div>
                     ))}
                   </div>
@@ -518,8 +523,8 @@ export function ProductQuickViewModal() {
 
               {/* In-Modal Pairs Well With Navigation */}
               {related.length > 0 && (
-                <div className="pt-5 border-t border-[#E6DFD5] dark:border-[#322C26] space-y-3">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1C1917] dark:text-[#F5F1EB]">
+                <div className="pt-5 border-t border-[#E2E8F0] dark:border-[#25344D] space-y-3">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#172337] dark:text-[#F8FAFC]">
                     Pairs Well With
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -529,16 +534,16 @@ export function ProductQuickViewModal() {
                         type="button"
                         onMouseEnter={() => prefetchProductBySlug(rel.slug)}
                         onClick={() => openProductModal(rel)}
-                        className="flex items-center gap-3 p-2.5 bg-white dark:bg-[#221E1A] border border-[#E6DFD5] dark:border-[#322C26] rounded-lg text-left hover:border-[#7C5C3E] dark:hover:border-[#C7A07A] transition-colors"
+                        className="flex items-center gap-3 p-2.5 bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg text-left hover:border-[#2370F4] dark:hover:border-[#60A5FA] transition-colors"
                       >
-                        <div className="w-14 h-14 rounded-md overflow-hidden bg-[#F3EFE9] dark:bg-[#1B1815] shrink-0">
+                        <div className="w-14 h-14 rounded-md overflow-hidden bg-[#F4F7FC] dark:bg-[#131C2E] shrink-0">
                           <SmartImage src={rel.images[0]?.src} alt={rel.name} />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-medium text-[#1C1917] dark:text-[#F5F1EB] line-clamp-2">
+                          <p className="text-xs font-medium text-[#172337] dark:text-[#F8FAFC] line-clamp-2">
                             {rel.name}
                           </p>
-                          <p className="mt-0.5 text-xs font-semibold text-[#7C5C3E] dark:text-[#C7A07A] tabular-nums">
+                          <p className="mt-0.5 text-xs font-semibold text-[#2370F4] dark:text-[#60A5FA] tabular-nums">
                             {formatPrice(rel.price)}
                           </p>
                         </div>
@@ -549,7 +554,7 @@ export function ProductQuickViewModal() {
               )}
 
               {loadingFull && !reviews.length && !related.length && (
-                <p className="text-[11px] text-[#57534E] dark:text-[#B5ABA0]">
+                <p className="text-[11px] text-[#526075] dark:text-[#94A3B8]">
                   Syncing reviews &amp; pairings...
                 </p>
               )}

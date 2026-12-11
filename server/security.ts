@@ -108,6 +108,60 @@ export function verifySessionToken(token: string | undefined): SessionPayload | 
   }
 }
 
+export function signOrderAccessToken(orderId: number, billingEmail: string, ttlSeconds = 60 * 60 * 24): string {
+  const cfg = getServerConfig();
+  const payload = {
+    orderId,
+    email: sanitizeEmail(billingEmail),
+    exp: Math.floor(Date.now() / 1000) + ttlSeconds,
+  };
+  const encoded = base64UrlEncode(JSON.stringify(payload));
+  const signature = base64UrlEncode(
+    crypto.createHmac('sha256', cfg.sessionSecret).update(`order:${encoded}`).digest()
+  );
+  return `${encoded}.${signature}`;
+}
+
+export function verifyOrderAccessToken(
+  token: string | undefined,
+  expectedOrderId: number
+): { orderId: number; email: string } | null {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  const cfg = getServerConfig();
+
+  const expectedSig = base64UrlEncode(
+    crypto.createHmac('sha256', cfg.sessionSecret).update(`order:${encoded}`).digest()
+  );
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(base64UrlDecode(encoded).toString('utf8')) as {
+      orderId?: number;
+      email?: string;
+      exp?: number;
+    };
+    if (!parsed || parsed.orderId !== expectedOrderId || !parsed.exp) return null;
+    if (parsed.exp < Math.floor(Date.now() / 1000)) return null;
+    return { orderId: parsed.orderId, email: String(parsed.email || '') };
+  } catch {
+    return null;
+  }
+}
+
+export function timingSafeStringMatch(aStr: string | undefined, bStr: string | undefined): boolean {
+  if (!aStr || !bStr) return false;
+  const a = Buffer.from(aStr);
+  const b = Buffer.from(bStr);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 export function parseCookies(cookieHeader: string | undefined): Record<string, string> {
   const cookies: Record<string, string> = {};
   if (!cookieHeader) return cookies;

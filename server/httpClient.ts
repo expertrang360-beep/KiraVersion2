@@ -32,6 +32,7 @@ export interface SimpleHttpResponse {
   headers: Headers;
   text: () => Promise<string>;
   json: <T = unknown>() => Promise<T>;
+  buffer: () => Promise<Buffer>;
 }
 
 function getProxyUrl(): URL | null {
@@ -101,7 +102,8 @@ function requestViaHttpsProxy(
         upstreamRes.on('data', (chunk: Buffer) => chunks.push(chunk));
         upstreamRes.on('end', () => {
           clearTimeout(timer);
-          const rawText = Buffer.concat(chunks).toString('utf8');
+          const rawBuf = Buffer.concat(chunks);
+          const rawText = rawBuf.toString('utf8');
           const outHeaders = new Headers();
           for (const [k, v] of Object.entries(upstreamRes.headers)) {
             if (Array.isArray(v)) {
@@ -117,6 +119,7 @@ function requestViaHttpsProxy(
             headers: outHeaders,
             text: async () => rawText,
             json: async <T>() => JSON.parse(rawText) as T,
+            buffer: async () => rawBuf,
           });
         });
       };
@@ -198,6 +201,7 @@ export async function fetchWithTimeout(
       headers: resp.headers,
       text: () => resp.text(),
       json: <T>() => resp.json() as Promise<T>,
+      buffer: async () => Buffer.from(await resp.arrayBuffer()),
     };
   } catch (err) {
     if ((err as Error).name === 'AbortError') {

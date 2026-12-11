@@ -14,6 +14,8 @@ import type {
   Product,
   ProductCategory,
   ShippingConfiguration,
+  ShippingDestination,
+  ShippingRatesResponse,
 } from '../types/commerce';
 
 const GUEST_WISHLIST_KEY = 'kira_guest_wishlist_ids';
@@ -39,7 +41,10 @@ const EMPTY_CART: CartState = {
   item_count: 0,
   coupons: [],
   shipping_rates: [],
+  shipping_packages: [],
   selected_shipping_rate: null,
+  needs_shipping: false,
+  has_calculated_shipping: false,
   currency: { code: 'NGN', symbol: '₦', minor_unit: 0 },
   totals: {
     subtotal: '0',
@@ -50,6 +55,15 @@ const EMPTY_CART: CartState = {
   },
   source: 'woocommerce-store-api',
 };
+
+function deriveUnavailableReason(nextCart: CartState): string | null {
+  if (!nextCart.items.length || nextCart.needs_shipping === false) return null;
+  if (nextCart.shipping_rates.length > 0) return null;
+  const destCountry =
+    nextCart.shipping_packages?.[0]?.destination?.country || nextCart.shipping_address?.country;
+  if (!destCountry) return null;
+  return 'No shipping methods are currently available for this delivery destination. Please verify your country and state or contact support.';
+}
 
 function readSavedCart(): CartState {
   try {
@@ -122,6 +136,9 @@ interface StoreContextValue {
   cart: CartState;
   cartLoading: boolean;
   cartSyncing: boolean;
+  shippingLoading: boolean;
+  shippingError: string | null;
+  shippingUnavailableReason: string | null;
   cartDrawerOpen: boolean;
   setCartDrawerOpen: (open: boolean) => void;
   quickViewSlug: string | null;
@@ -153,7 +170,14 @@ interface StoreContextValue {
   updateCartQuantity: (key: string, quantity: number) => Promise<void>;
   applyCoupon: (code: string) => Promise<void>;
   removeCoupon: (code: string) => Promise<void>;
-  selectShippingRate: (rateId: string) => Promise<void>;
+  calculateShippingRates: (destination?: Partial<ShippingDestination>) => Promise<ShippingRatesResponse | null>;
+  updateShippingAddress: (
+    address:
+      | Partial<CustomerAddress>
+      | { billing?: Partial<CustomerAddress>; shipping?: Partial<CustomerAddress> }
+  ) => Promise<ShippingRatesResponse>;
+  selectShippingMethod: (rateId: string, packageId?: number) => Promise<ShippingRatesResponse>;
+  selectShippingRate: (rateId: string, packageId?: number) => Promise<void>;
   updateCartShippingAddress: (address: Partial<CustomerAddress>) => Promise<void>;
   toggleWishlist: (productId: number) => Promise<void>;
   clearWishlist: () => Promise<void>;
@@ -225,6 +249,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const cartRef = useRef<CartState>(cart);
   const [cartLoading, setCartLoading] = useState<boolean>(() => readSavedCart().items.length === 0);
   const [pendingCartOps, setPendingCartOps] = useState(0);
+  const [shippingLoading, setShippingLoading] = useState<boolean>(false);
+  const [shippingError, setShippingError] = useState<string | null>(null);
+  const [shippingUnavailableReason, setShippingUnavailableReason] = useState<string | null>(null);
   const [cartDrawerOpen, setCartDrawerOpen] = useState<boolean>(false);
 
   // Modal system state (avoids jarring page redirects during shopping & ordering)
@@ -380,6 +407,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const res = await apiRequest<{ cart: CartState; cartToken?: string }>('/api/cart');
       if (res.cartToken) setInMemoryCartToken(res.cartToken);
       setCart(res.cart);
+      setShippingUnavailableReason(deriveUnavailableReason(res.cart));
     } catch {
       // Keep current cart snapshot on transient failure
     } finally {
@@ -619,6 +647,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         });
         if (res.cartToken) setInMemoryCartToken(res.cartToken);
         setCart(res.cart);
+        setShippingUnavailableReason(deriveUnavailableReason(res.cart));
         if (!productSource) {
           if (shouldOpenDrawer) setCartDrawerOpen(true);
           showToast('Added to your shopping bag');
@@ -672,6 +701,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
 
       setPendingCartOps((c) => c + 1);
+      setShippingError(null);
       try {
         const res = await apiRequest<{ cart: CartState; cartToken?: string }>('/api/cart/update', {
           method: 'POST',
@@ -679,6 +709,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         });
         if (res.cartToken) setInMemoryCartToken(res.cartToken);
         setCart(res.cart);
+        setShippingUnavailableReason(deriveUnavailableReason(res.cart));
       } catch (err) {
         setCart(prevSnapshot);
         throw err;
@@ -697,6 +728,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       if (res.cartToken) setInMemoryCartToken(res.cartToken);
       setCart(res.cart);
+      setShippingUnavailableReason(deriveUnavailableReason(res.cart));
       showToast(`Coupon ${code.toUpperCase()} applied`);
     },
     [setCart, showToast]
@@ -710,39 +742,105 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       if (res.cartToken) setInMemoryCartToken(res.cartToken);
       setCart(res.cart);
+      setShippingUnavailableReason(deriveUnavailableReason(res.cart));
       showToast(`Coupon ${code} removed`);
     },
     [setCart, showToast]
   );
 
-  const selectShippingRate = useCallback(
-    async (rateId: string) => {
-      const res = await apiRequest<{ cart: CartState; cartToken?: string }>(
-        '/api/cart/select-shipping',
-        {
-          method: 'POST',
-          body: { rateId },
-        }
-      );
+  const applyShippingResponse = useCallback(
+    (res: ShippingRatesResponse) => {
       if (res.cartToken) setInMemoryCartToken(res.cartToken);
       setCart(res.cart);
+      setShippingUnavailableReason(res.unavailableReason || deriveUnavailableReason(res.cart));
     },
     [setCart]
   );
 
-  const updateCartShippingAddress = useCallback(
-    async (address: Partial<CustomerAddress>) => {
-      const res = await apiRequest<{ cart: CartState; cartToken?: string }>(
-        '/api/cart/update-customer',
-        {
+  const calculateShippingRates = useCallback(
+    async (destination?: Partial<ShippingDestination>): Promise<ShippingRatesResponse | null> => {
+      setShippingLoading(true);
+      setShippingError(null);
+      try {
+        const res = destination
+          ? await apiRequest<ShippingRatesResponse>('/api/shipping/rates', {
+              method: 'POST',
+              body: destination,
+            })
+          : await apiRequest<ShippingRatesResponse>('/api/shipping/rates');
+        applyShippingResponse(res);
+        return res;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unable to calculate shipping rates.';
+        setShippingError(msg);
+        return null;
+      } finally {
+        setShippingLoading(false);
+      }
+    },
+    [applyShippingResponse]
+  );
+
+  const updateShippingAddress = useCallback(
+    async (
+      address:
+        | Partial<CustomerAddress>
+        | { billing?: Partial<CustomerAddress>; shipping?: Partial<CustomerAddress> }
+    ): Promise<ShippingRatesResponse> => {
+      setShippingLoading(true);
+      setShippingError(null);
+      try {
+        const res = await apiRequest<ShippingRatesResponse>('/api/shipping/update-address', {
           method: 'POST',
           body: address,
-        }
-      );
-      if (res.cartToken) setInMemoryCartToken(res.cartToken);
-      setCart(res.cart);
+        });
+        applyShippingResponse(res);
+        return res;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unable to update shipping address.';
+        setShippingError(msg);
+        throw err;
+      } finally {
+        setShippingLoading(false);
+      }
     },
-    [setCart]
+    [applyShippingResponse]
+  );
+
+  const selectShippingMethod = useCallback(
+    async (rateId: string, packageId?: number): Promise<ShippingRatesResponse> => {
+      setShippingLoading(true);
+      setShippingError(null);
+      try {
+        const res = await apiRequest<ShippingRatesResponse>('/api/shipping/select-method', {
+          method: 'POST',
+          body: { rateId, packageId },
+        });
+        applyShippingResponse(res);
+        return res;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unable to select shipping method.';
+        setShippingError(msg);
+        throw err;
+      } finally {
+        setShippingLoading(false);
+      }
+    },
+    [applyShippingResponse]
+  );
+
+  const selectShippingRate = useCallback(
+    async (rateId: string, packageId?: number) => {
+      await selectShippingMethod(rateId, packageId);
+    },
+    [selectShippingMethod]
+  );
+
+  const updateCartShippingAddress = useCallback(
+    async (address: Partial<CustomerAddress>) => {
+      await updateShippingAddress(address);
+    },
+    [updateShippingAddress]
   );
 
   const toggleWishlist = useCallback(
@@ -861,6 +959,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         cart,
         cartLoading,
         cartSyncing: pendingCartOps > 0,
+        shippingLoading,
+        shippingError,
+        shippingUnavailableReason,
         cartDrawerOpen,
         setCartDrawerOpen,
         quickViewSlug,
@@ -887,6 +988,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         updateCartQuantity,
         applyCoupon,
         removeCoupon,
+        calculateShippingRates,
+        updateShippingAddress,
+        selectShippingMethod,
         selectShippingRate,
         updateCartShippingAddress,
         toggleWishlist,

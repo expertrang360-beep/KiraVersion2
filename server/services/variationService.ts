@@ -14,11 +14,22 @@ interface WooRawVariation {
   on_sale: boolean;
   stock_status: 'instock' | 'outofstock' | 'onbackorder';
   stock_quantity: number | null;
+  weight?: string;
+  dimensions?: { length?: string; width?: string; height?: string };
+  shipping_class?: string;
+  shipping_class_id?: number;
+  virtual?: boolean;
   attributes: Array<{ id?: number; name: string; option: string }>;
   image?: { id: number; src: string; alt: string } | null;
 }
 
 function mapVariation(raw: WooRawVariation): ProductVariation {
+  const cleanWeight = sanitizePlainText(raw.weight || '', 30);
+  const length = sanitizePlainText(raw.dimensions?.length || '', 20);
+  const width = sanitizePlainText(raw.dimensions?.width || '', 20);
+  const height = sanitizePlainText(raw.dimensions?.height || '', 20);
+  const hasDimensions = Boolean(length || width || height);
+
   return {
     id: raw.id,
     sku: sanitizePlainText(raw.sku, 80),
@@ -28,6 +39,13 @@ function mapVariation(raw: WooRawVariation): ProductVariation {
     on_sale: Boolean(raw.on_sale),
     stock_status: raw.stock_status || 'instock',
     stock_quantity: raw.stock_quantity ?? null,
+    ...(cleanWeight ? { weight: cleanWeight } : {}),
+    ...(hasDimensions ? { dimensions: { length, width, height } } : {}),
+    ...(raw.shipping_class ? { shipping_class: sanitizePlainText(raw.shipping_class, 80) } : {}),
+    ...(typeof raw.shipping_class_id === 'number'
+      ? { shipping_class_id: raw.shipping_class_id }
+      : {}),
+    ...(typeof raw.virtual === 'boolean' ? { virtual: raw.virtual } : {}),
     attributes: (raw.attributes || []).map((a) => ({
       id: a.id,
       name: sanitizePlainText(a.name, 80),

@@ -1,15 +1,36 @@
-import { assertWooConfiguredInProd, isDevFixtureMode, isWooRestConfigured } from '../config';
+import {
+  assertWooConfiguredInProd,
+  getServerConfig,
+  isDevFixtureMode,
+  isWooRestConfigured,
+} from '../config';
 import { devOrdersStore } from '../devFixtures';
-import { UpstreamApiError, wooRestRequest } from '../httpClient';
-import { sanitizePlainText } from '../security';
-import type { CustomerAddress, OrderRecord } from '../../src/types/commerce';
+import { fetchWithTimeout, UpstreamApiError, wooRestRequest } from '../httpClient';
+import {
+  sanitizeEmail,
+  sanitizePlainText,
+  timingSafeStringMatch,
+  verifyOrderAccessToken,
+} from '../security';
+import type {
+  CustomerAddress,
+  CustomerDownload,
+  OrderDownloadItem,
+  OrderNote,
+  OrderRecord,
+  PaginatedOrdersResult,
+  PaymentGatewayInfo,
+} from '../../src/types/commerce';
+import { getConfiguredPaymentMethod, initiateNombaPayment, inspectPaymentGateways } from './paymentService';
 
 const storefrontOrderLedger = new Map<number, OrderRecord>();
 
 interface WooRawOrder {
   id: number;
   number: string;
+  order_key?: string;
   status: string;
+  needs_payment?: boolean;
   currency: string;
   currency_symbol: string;
   date_created: string;
@@ -35,14 +56,54 @@ interface WooRawOrder {
     price: number;
     image?: { src?: string };
   }>;
+  shipping_lines?: Array<{
+    id?: number;
+    method_id: string;
+    method_title: string;
+    total: string;
+  }>;
+}
+
+interface WooRawOrderNote {
+  id: number;
+  date_created: string;
+  note: string;
+  customer_note: boolean;
+  author?: string;
+}
+
+interface WooRawDownload {
+  download_id: string;
+  download_url: string;
+  product_id: number;
+  product_name: string;
+  download_name: string;
+  order_id: number;
+  order_key?: string;
+  downloads_remaining: string;
+  access_expires: string;
+  file?: {
+    name?: string;
+    file?: string;
+  };
+}
+
+function isOrderPayableStatus(status: string, needsPayment?: boolean): boolean {
+  if (typeof needsPayment === 'boolean') return needsPayment;
+  const s = (status || '').toLowerCase();
+  return s === 'pending' || s === 'failed';
 }
 
 function mapOrder(raw: WooRawOrder): OrderRecord {
   const subtotalNum = raw.line_items.reduce((sum, li) => sum + Number(li.total || 0), 0);
+  const needsPayment = isOrderPayableStatus(raw.status, raw.needs_payment);
   return {
     id: raw.id,
     number: raw.number || String(raw.id),
+    order_key: raw.order_key,
+    customer_id: raw.customer_id,
     status: raw.status,
+    needs_payment: needsPayment,
     currency: raw.currency || 'NGN',
     currency_symbol: raw.currency_symbol || '₦',
     date_created: raw.date_created,
@@ -68,34 +129,207 @@ function mapOrder(raw: WooRawOrder): OrderRecord {
       price: li.price,
       image: li.image?.src,
     })),
+    shipping_lines: Array.isArray(raw.shipping_lines)
+      ? raw.shipping_lines.map((sl) => ({
+          id: sl.id,
+          method_id: sanitizePlainText(sl.method_id || '', 80),
+          method_title: sanitizePlainText(sl.method_title || 'Shipping', 160),
+          total: String(sl.total || '0'),
+        }))
+      : [],
   };
 }
 
-export async function listCustomerOrders(customerId: number): Promise<OrderRecord[]> {
+export async function listCustomerOrders(
+  customerId: number,
+  options: {
+    page?: number;
+    perPage?: number;
+    status?: string;
+    search?: string;
+  } = {}
+): Promise<PaginatedOrdersResult> {
   assertWooConfiguredInProd();
+  const page = Math.max(1, Number(options.page || 1));
+  const perPage = Math.max(1, Math.min(50, Number(options.perPage || 10)));
+  const statusFilter = sanitizePlainText(options.status || '', 30).toLowerCase();
+  const searchTerm = sanitizePlainText(options.search || '', 100).toLowerCase();
 
   if (isDevFixtureMode()) {
-    const orders: OrderRecord[] = [];
+    const merged = new Map<number, OrderRecord>();
     for (const order of devOrdersStore.values()) {
-      if ((order as OrderRecord & { customerId?: number }).customerId === customerId) {
-        orders.push(order);
-      }
+      const ownerId = order.customer_id ?? (order as OrderRecord & { customerId?: number }).customerId;
+      if (ownerId === customerId) merged.set(order.id, order);
     }
-    return orders.sort(
+    for (const order of storefrontOrderLedger.values()) {
+      const ownerId = order.customer_id ?? (order as OrderRecord & { customerId?: number }).customerId;
+      if (ownerId === customerId) merged.set(order.id, order);
+    }
+
+    let list = Array.from(merged.values()).sort(
       (a, b) => new Date(b.date_created).getTime() - new Date(a.date_created).getTime()
     );
+
+    if (statusFilter && statusFilter !== 'all') {
+      list = list.filter((o) => o.status.toLowerCase() === statusFilter);
+    }
+    if (searchTerm) {
+      list = list.filter((o) => {
+        const matchesNum = String(o.number || o.id).toLowerCase().includes(searchTerm);
+        const matchesItem = o.line_items.some((li) => li.name.toLowerCase().includes(searchTerm));
+        return matchesNum || matchesItem;
+      });
+    }
+
+    const total = list.length;
+    const totalPages = Math.max(1, Math.ceil(total / perPage));
+    const safePage = Math.min(page, totalPages);
+    const start = (safePage - 1) * perPage;
+    return {
+      orders: list.slice(start, start + perPage),
+      total,
+      totalPages,
+      page: safePage,
+      perPage,
+    };
   }
 
-  const { data } = await wooRestRequest<WooRawOrder[]>('orders', {
+  const { data, headers } = await wooRestRequest<WooRawOrder[]>('orders', {
     query: {
       customer: customerId,
-      per_page: 50,
+      page,
+      per_page: perPage,
       orderby: 'date',
       order: 'desc',
+      status: statusFilter && statusFilter !== 'all' ? statusFilter : undefined,
+      search: searchTerm || undefined,
     },
   });
 
-  return data.map(mapOrder);
+  const total = Number(headers.get('x-wp-total') || data.length);
+  const totalPages = Math.max(1, Number(headers.get('x-wp-totalpages') || 1));
+
+  return {
+    orders: data.map(mapOrder),
+    total,
+    totalPages,
+    page,
+    perPage,
+  };
+}
+
+async function fetchCustomerVisibleNotes(orderId: number): Promise<OrderNote[]> {
+  if (!isWooRestConfigured()) return [];
+  try {
+    const { data } = await wooRestRequest<WooRawOrderNote[]>(`orders/${orderId}/notes`, {
+      query: { type: 'customer' },
+    });
+    return (data || [])
+      .filter((n) => n.customer_note === true)
+      .map((n) => ({
+        id: n.id,
+        date_created: n.date_created,
+        note: sanitizePlainText(n.note.replace(/<[^>]+>/g, ' '), 2000),
+        customer_note: true,
+        author: sanitizePlainText(n.author || 'Store Concierge', 80),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+async function fetchCustomerDownloadsRaw(customerId: number): Promise<WooRawDownload[]> {
+  if (!isWooRestConfigured() || !customerId) return [];
+  try {
+    const { data } = await wooRestRequest<WooRawDownload[]>(`customers/${customerId}/downloads`);
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function listCustomerDownloads(customerId: number): Promise<CustomerDownload[]> {
+  assertWooConfiguredInProd();
+  if (isDevFixtureMode()) {
+    return [];
+  }
+  const raw = await fetchCustomerDownloadsRaw(customerId);
+  return raw.map((d) => ({
+    download_id: String(d.download_id),
+    product_id: Number(d.product_id),
+    product_name: sanitizePlainText(d.product_name, 200),
+    download_name: sanitizePlainText(d.download_name || d.file?.name || 'Digital File', 200),
+    order_id: Number(d.order_id),
+    downloads_remaining: String(d.downloads_remaining ?? 'unlimited'),
+    access_expires: d.access_expires || 'never',
+    file_name: sanitizePlainText(d.file?.name || '', 200) || undefined,
+  }));
+}
+
+export async function resolveAuthorizedCustomerDownload(
+  customerId: number,
+  downloadId: string,
+  orderId?: number
+): Promise<{
+  downloadName: string;
+  fileName: string;
+  upstreamResponse: Awaited<ReturnType<typeof fetchWithTimeout>>;
+}> {
+  assertWooConfiguredInProd();
+  const cleanDownloadId = sanitizePlainText(downloadId, 160);
+  if (!cleanDownloadId) {
+    throw new UpstreamApiError('Invalid download identifier.', 400, 'VALIDATION_ERROR');
+  }
+  if (isDevFixtureMode()) {
+    throw new UpstreamApiError('Downloadable file not found for this account.', 404, 'DOWNLOAD_NOT_FOUND');
+  }
+
+  const rawDownloads = await fetchCustomerDownloadsRaw(customerId);
+  const matched = rawDownloads.find(
+    (d) =>
+      String(d.download_id) === cleanDownloadId &&
+      (!orderId || Number(d.order_id) === Number(orderId))
+  );
+
+  if (!matched || !matched.download_url) {
+    throw new UpstreamApiError(
+      'You are not authorized to access this downloadable item.',
+      403,
+      'DOWNLOAD_FORBIDDEN'
+    );
+  }
+
+  if (matched.downloads_remaining !== 'unlimited' && matched.downloads_remaining !== '') {
+    const remaining = Number(matched.downloads_remaining);
+    if (Number.isFinite(remaining) && remaining <= 0) {
+      throw new UpstreamApiError('Download limit reached for this item.', 403, 'DOWNLOAD_EXHAUSTED');
+    }
+  }
+
+  if (matched.access_expires && matched.access_expires !== 'never') {
+    const expiresAt = new Date(matched.access_expires).getTime();
+    if (!Number.isNaN(expiresAt) && expiresAt < Date.now()) {
+      throw new UpstreamApiError('Download access has expired for this item.', 403, 'DOWNLOAD_EXPIRED');
+    }
+  }
+
+  const upstreamResponse = await fetchWithTimeout(matched.download_url, {
+    method: 'GET',
+    headers: { Accept: '*/*' },
+  });
+
+  if (!upstreamResponse.ok) {
+    throw new UpstreamApiError('Unable to retrieve the downloadable file from storage.', 502, 'DOWNLOAD_FAILED');
+  }
+
+  const rawName = matched.file?.name || matched.download_name || 'kira-secret-download';
+  const safeFileName = rawName.replace(/[^a-zA-Z0-9._-]+/g, '_');
+
+  return {
+    downloadName: matched.download_name,
+    fileName: safeFileName,
+    upstreamResponse,
+  };
 }
 
 export async function getCustomerOrderDetail(
@@ -105,24 +339,285 @@ export async function getCustomerOrderDetail(
   assertWooConfiguredInProd();
 
   if (isDevFixtureMode()) {
-    const order = devOrdersStore.get(orderId) as (OrderRecord & { customerId?: number }) | undefined;
-    if (!order || order.customerId !== customerId) {
+    const order = (devOrdersStore.get(orderId) || storefrontOrderLedger.get(orderId)) as
+      | (OrderRecord & { customerId?: number })
+      | undefined;
+    const ownerId = order?.customer_id ?? order?.customerId;
+    if (!order || ownerId !== customerId) {
       throw new UpstreamApiError('Order not found.', 404, 'ORDER_NOT_FOUND');
     }
-    return order;
+    return {
+      ...order,
+      needs_payment: isOrderPayableStatus(order.status, order.needs_payment),
+    };
   }
 
   const { data } = await wooRestRequest<WooRawOrder>(`orders/${orderId}`);
   if (data.customer_id !== customerId) {
     throw new UpstreamApiError('You are not authorized to view this order.', 403, 'FORBIDDEN');
   }
-  return mapOrder(data);
+
+  const mapped = mapOrder(data);
+  const [notes, rawDownloads] = await Promise.all([
+    fetchCustomerVisibleNotes(orderId),
+    fetchCustomerDownloadsRaw(customerId),
+  ]);
+
+  const orderDownloads: OrderDownloadItem[] = rawDownloads
+    .filter((d) => Number(d.order_id) === orderId)
+    .map((d) => ({
+      download_id: String(d.download_id),
+      download_name: sanitizePlainText(d.download_name || d.file?.name || 'Digital File', 200),
+      product_id: Number(d.product_id),
+      product_name: sanitizePlainText(d.product_name, 200),
+      downloads_remaining: String(d.downloads_remaining ?? 'unlimited'),
+      access_expires: d.access_expires || 'never',
+      order_id: Number(d.order_id),
+    }));
+
+  return {
+    ...mapped,
+    notes,
+    downloads: orderDownloads,
+  };
+}
+
+export async function getAuthorizedOrderForCheckout(
+  orderId: number,
+  auth: { customerId?: number; orderKey?: string }
+): Promise<OrderRecord> {
+  assertWooConfiguredInProd();
+  if (!Number.isInteger(orderId) || orderId <= 0) {
+    throw new UpstreamApiError('Invalid order identifier.', 400, 'VALIDATION_ERROR');
+  }
+
+  const cleanKey = typeof auth.orderKey === 'string' ? auth.orderKey.trim() : '';
+
+  const checkAccess = (order: OrderRecord & { customerId?: number }): boolean => {
+    const ownerId = order.customer_id ?? order.customerId;
+    if (auth.customerId && ownerId && ownerId === auth.customerId) {
+      return true;
+    }
+    if (cleanKey && order.order_key && timingSafeStringMatch(cleanKey, order.order_key)) {
+      return true;
+    }
+    if (cleanKey) {
+      const verified = verifyOrderAccessToken(cleanKey, orderId);
+      if (
+        verified &&
+        (!verified.email ||
+          sanitizeEmail(order.billing?.email) === sanitizeEmail(verified.email))
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  if (isDevFixtureMode()) {
+    const order = (devOrdersStore.get(orderId) || storefrontOrderLedger.get(orderId)) as
+      | (OrderRecord & { customerId?: number })
+      | undefined;
+    if (!order) {
+      throw new UpstreamApiError('Order not found.', 404, 'ORDER_NOT_FOUND');
+    }
+    if (!checkAccess(order)) {
+      throw new UpstreamApiError(
+        'Please sign in with the order owner account or use your valid order confirmation link.',
+        403,
+        'ORDER_ACCESS_DENIED'
+      );
+    }
+    return {
+      ...order,
+      needs_payment: isOrderPayableStatus(order.status, order.needs_payment),
+    };
+  }
+
+  const { data } = await wooRestRequest<WooRawOrder>(`orders/${orderId}`);
+  const mapped = mapOrder(data);
+  if (!checkAccess(mapped)) {
+    throw new UpstreamApiError(
+      'Please sign in with the order owner account or use your valid order confirmation link.',
+      403,
+      'ORDER_ACCESS_DENIED'
+    );
+  }
+
+  const [notes, rawDownloads] = await Promise.all([
+    fetchCustomerVisibleNotes(orderId),
+    data.customer_id ? fetchCustomerDownloadsRaw(data.customer_id) : Promise.resolve([]),
+  ]);
+
+  const orderDownloads: OrderDownloadItem[] =
+    auth.customerId && data.customer_id === auth.customerId
+      ? rawDownloads
+          .filter((d) => Number(d.order_id) === orderId)
+          .map((d) => ({
+            download_id: String(d.download_id),
+            download_name: sanitizePlainText(d.download_name || d.file?.name || 'Digital File', 200),
+            product_id: Number(d.product_id),
+            product_name: sanitizePlainText(d.product_name, 200),
+            downloads_remaining: String(d.downloads_remaining ?? 'unlimited'),
+            access_expires: d.access_expires || 'never',
+            order_id: Number(d.order_id),
+          }))
+      : [];
+
+  return {
+    ...mapped,
+    notes,
+    downloads: orderDownloads,
+  };
+}
+
+export async function initiateOrderPayAction(
+  orderId: number,
+  input: {
+    customerId?: number;
+    orderKey?: string;
+    paymentMethod: string;
+  }
+): Promise<
+  | {
+      action: 'inline_nomba';
+      checkoutLink: string;
+      orderReference: string;
+      paymentSource: 'nomba-direct' | 'woocommerce-nomba-gateway';
+      order: OrderRecord;
+    }
+  | { action: 'manual_instructions'; order: OrderRecord; gateway: PaymentGatewayInfo }
+> {
+  const order = await getAuthorizedOrderForCheckout(orderId, {
+    customerId: input.customerId,
+    orderKey: input.orderKey,
+  });
+
+  const normalizedStatus = (order.status || '').toLowerCase();
+  const canPayOrUpdateMethod =
+    isOrderPayableStatus(order.status, order.needs_payment) || normalizedStatus === 'on-hold';
+
+  if (!canPayOrUpdateMethod) {
+    throw new UpstreamApiError(
+      `Order #${order.number} is currently "${order.status}" and is not eligible for payment.`,
+      409,
+      'ORDER_NOT_ELIGIBLE_FOR_PAYMENT'
+    );
+  }
+
+  const requestedMethodId = sanitizePlainText(input.paymentMethod || order.payment_method, 60) || 'nomba';
+  const normalizedRequestedId =
+    requestedMethodId.toLowerCase() === 'bank_transfer' ? 'bacs' : requestedMethodId;
+  const configured =
+    getConfiguredPaymentMethod(requestedMethodId) || getConfiguredPaymentMethod(normalizedRequestedId);
+  const gateways = await inspectPaymentGateways().catch(() => []);
+  const matchedGateway =
+    gateways.find(
+      (g) =>
+        g.enabled &&
+        (g.id.toLowerCase() === requestedMethodId.toLowerCase() ||
+          g.id.toLowerCase() === normalizedRequestedId.toLowerCase())
+    ) ||
+    (configured
+      ? { ...configured, supportsStoreApi: false, requiresServerBridge: true, configured: true }
+      : null);
+
+  if (!matchedGateway) {
+    throw new UpstreamApiError('Selected payment method is unavailable.', 400, 'PAYMENT_METHOD_UNAVAILABLE');
+  }
+
+  const cfg = getServerConfig();
+  const isNomba =
+    matchedGateway.type === 'online-gateway' || matchedGateway.id.toLowerCase().includes('nomba');
+
+  if (isNomba) {
+    let activeOrder = order;
+    // If customer switches an unpaid on-hold/bacs order to Nomba, set WooCommerce status back to pending first so WooCommerce order-pay accepts it
+    if (
+      isWooRestConfigured() &&
+      (normalizedStatus === 'on-hold' || (order.payment_method || '').toLowerCase() !== 'nomba')
+    ) {
+      const { data } = await wooRestRequest<WooRawOrder>(`orders/${order.id}`, {
+        method: 'PUT',
+        body: {
+          payment_method: 'nomba',
+          payment_method_title: matchedGateway.title,
+          status: 'pending',
+        },
+      });
+      activeOrder = mapOrder(data);
+      storefrontOrderLedger.set(order.id, activeOrder);
+    } else if (isDevFixtureMode()) {
+      activeOrder = {
+        ...order,
+        payment_method: 'nomba',
+        payment_method_title: matchedGateway.title,
+        status: 'pending',
+        needs_payment: true,
+      };
+      if (devOrdersStore.has(order.id)) devOrdersStore.set(order.id, activeOrder);
+      storefrontOrderLedger.set(order.id, activeOrder);
+    }
+
+    const effectiveKey = input.orderKey || activeOrder.order_key;
+    const keyQuery = effectiveKey ? `&key=${encodeURIComponent(effectiveKey)}` : '';
+    const callbackUrl = `${cfg.siteUrl}/checkout/verify?orderId=${activeOrder.id}${keyQuery}`;
+    const payment = await initiateNombaPayment({
+      orderId: activeOrder.id,
+      customerEmail: sanitizeEmail(activeOrder.billing?.email) || 'customer@kirasecretskincare1.com',
+      callbackUrl,
+    });
+    return {
+      action: 'inline_nomba',
+      checkoutLink: payment.checkoutLink,
+      orderReference: payment.orderReference,
+      paymentSource: payment.source,
+      order: activeOrder,
+    };
+  }
+
+  // Offline / manual transfer payment selection: update method & keep status unpaid/on-hold (never mark paid)
+  if (isWooRestConfigured()) {
+    const wooMethodId = matchedGateway.id === 'bank_transfer' ? 'bacs' : matchedGateway.id;
+    const { data } = await wooRestRequest<WooRawOrder>(`orders/${order.id}`, {
+      method: 'PUT',
+      body: {
+        payment_method: wooMethodId,
+        payment_method_title: matchedGateway.title,
+        status: 'on-hold',
+      },
+    });
+    const updated = mapOrder(data);
+    storefrontOrderLedger.set(order.id, updated);
+    return {
+      action: 'manual_instructions',
+      order: updated,
+      gateway: matchedGateway,
+    };
+  }
+
+  const existing = devOrdersStore.get(order.id) || storefrontOrderLedger.get(order.id) || order;
+  const updated: OrderRecord = {
+    ...existing,
+    payment_method: matchedGateway.id,
+    payment_method_title: matchedGateway.title,
+    status: 'on-hold',
+    needs_payment: false,
+  };
+  if (devOrdersStore.has(order.id)) devOrdersStore.set(order.id, updated);
+  storefrontOrderLedger.set(order.id, updated);
+
+  return {
+    action: 'manual_instructions',
+    order: updated,
+    gateway: matchedGateway,
+  };
 }
 
 export async function getOrderForPaymentVerification(orderId: number): Promise<WooRawOrder | OrderRecord> {
   assertWooConfiguredInProd();
   if (isDevFixtureMode()) {
-    const order = devOrdersStore.get(orderId);
+    const order = devOrdersStore.get(orderId) || storefrontOrderLedger.get(orderId);
     if (!order) throw new UpstreamApiError('Order not found.', 404, 'ORDER_NOT_FOUND');
     return order;
   }
@@ -138,9 +633,10 @@ export async function markOrderAsPaid(
   assertWooConfiguredInProd();
 
   if (isDevFixtureMode()) {
-    const order = devOrdersStore.get(orderId);
+    const order = devOrdersStore.get(orderId) || storefrontOrderLedger.get(orderId);
     if (!order) throw new UpstreamApiError('Order not found.', 404, 'ORDER_NOT_FOUND');
     order.status = 'processing';
+    order.needs_payment = false;
     order.transaction_id = transactionReference;
     order.payment_method_title = gatewayTitle;
     return order;
@@ -156,7 +652,9 @@ export async function markOrderAsPaid(
     },
   });
 
-  return mapOrder(data);
+  const mapped = mapOrder(data);
+  storefrontOrderLedger.set(orderId, mapped);
+  return mapped;
 }
 
 export async function lookupGuestOrder(input: {

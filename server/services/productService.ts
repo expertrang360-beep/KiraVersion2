@@ -53,6 +53,12 @@ interface WooRawProduct {
   date_created?: string;
   short_description: string;
   description: string;
+  weight?: string;
+  dimensions?: { length?: string; width?: string; height?: string };
+  shipping_class?: string;
+  shipping_class_id?: number;
+  shipping_required?: boolean;
+  virtual?: boolean;
   categories: Array<{ id: number; name: string; slug: string }>;
   images: Array<{ id: number; src: string; alt: string; name?: string }>;
   attributes: Array<{
@@ -86,6 +92,10 @@ interface StoreApiRawProduct {
   review_count: number;
   is_in_stock: boolean;
   is_on_backorder?: boolean;
+  weight?: string;
+  formatted_weight?: string;
+  dimensions?: { length?: string; width?: string; height?: string };
+  formatted_dimensions?: string;
   categories: Array<{ id: number; name: string; slug: string }>;
   images: Array<{ id: number; src: string; alt: string; name?: string }>;
   attributes: Array<{
@@ -134,7 +144,26 @@ function extractMetaText(meta: WooRawMetaData[] | undefined, keys: string[]): st
   return undefined;
 }
 
+function buildShippingDimensions(raw?: { length?: string; width?: string; height?: string }) {
+  if (!raw) return undefined;
+  const length = sanitizePlainText(raw.length || '', 20);
+  const width = sanitizePlainText(raw.width || '', 20);
+  const height = sanitizePlainText(raw.height || '', 20);
+  if (!length && !width && !height) return undefined;
+  return { length, width, height };
+}
+
 function mapWooProduct(raw: WooRawProduct): Product {
+  const cleanWeight = sanitizePlainText(raw.weight || '', 30);
+  const dimensions = buildShippingDimensions(raw.dimensions);
+  const virtualFlag = typeof raw.virtual === 'boolean' ? raw.virtual : undefined;
+  const shippingRequired =
+    typeof raw.shipping_required === 'boolean'
+      ? raw.shipping_required
+      : virtualFlag !== undefined
+        ? !virtualFlag
+        : true;
+
   return {
     id: raw.id,
     name: decodeHtmlEntities(sanitizePlainText(raw.name, 220)),
@@ -163,6 +192,23 @@ function mapWooProduct(raw: WooRawProduct): Product {
       'kira_usage',
     ]),
     shipping_info: extractMetaText(raw.meta_data, ['shipping_info', '_shipping_info']),
+    ...(cleanWeight ? { weight: cleanWeight, formatted_weight: `${cleanWeight} kg` } : {}),
+    ...(dimensions
+      ? {
+          dimensions,
+          ...(dimensions.length && dimensions.width && dimensions.height
+            ? {
+                formatted_dimensions: `${dimensions.length} × ${dimensions.width} × ${dimensions.height} cm`,
+              }
+            : {}),
+        }
+      : {}),
+    ...(raw.shipping_class ? { shipping_class: sanitizePlainText(raw.shipping_class, 80) } : {}),
+    ...(typeof raw.shipping_class_id === 'number'
+      ? { shipping_class_id: raw.shipping_class_id }
+      : {}),
+    ...(virtualFlag !== undefined ? { virtual: virtualFlag } : {}),
+    shipping_required: shippingRequired,
     categories: (raw.categories || []).map((c) => ({
       id: c.id,
       name: decodeHtmlEntities(sanitizePlainText(c.name, 120)),
@@ -192,6 +238,10 @@ function mapStoreApiProduct(raw: StoreApiRawProduct): Product {
   const price = formatStoreMinor(raw.prices?.price, minor);
   const regularPrice = formatStoreMinor(raw.prices?.regular_price || raw.prices?.price, minor);
   const salePrice = raw.on_sale ? formatStoreMinor(raw.prices?.sale_price, minor) : '';
+  const cleanWeight = sanitizePlainText(raw.weight || '', 30);
+  const cleanFormattedWeight = sanitizePlainText(raw.formatted_weight || '', 40);
+  const dimensions = buildShippingDimensions(raw.dimensions);
+  const cleanFormattedDims = decodeHtmlEntities(sanitizePlainText(raw.formatted_dimensions || '', 60));
 
   const mappedAttributes: ProductAttribute[] = (raw.attributes || []).map((attr) => ({
     id: attr.id,
@@ -239,6 +289,10 @@ function mapStoreApiProduct(raw: StoreApiRawProduct): Product {
     rating_count: Number(raw.review_count || 0),
     short_description: decodeHtmlEntities(stripHtmlToText(raw.short_description || raw.description)),
     description: sanitizeHtmlContent(raw.description || raw.short_description),
+    ...(cleanWeight ? { weight: cleanWeight } : {}),
+    ...(cleanFormattedWeight ? { formatted_weight: cleanFormattedWeight } : {}),
+    ...(dimensions ? { dimensions } : {}),
+    ...(cleanFormattedDims ? { formatted_dimensions: cleanFormattedDims } : {}),
     categories: (raw.categories || []).map((c) => ({
       id: c.id,
       name: decodeHtmlEntities(sanitizePlainText(c.name, 120)),
