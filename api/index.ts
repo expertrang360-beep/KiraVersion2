@@ -25,6 +25,18 @@ app.use(
 );
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
+// The Vercel rewrite targets this single function and forwards the original
+// path as `__vercel_path`. Restore it before Express evaluates route matches.
+app.use((req, _res, next) => {
+  const parsed = new URL(req.url, 'http://localhost');
+  const forwardedPath = parsed.searchParams.get('__vercel_path');
+  if (forwardedPath && forwardedPath.startsWith('/')) {
+    parsed.searchParams.delete('__vercel_path');
+    req.url = `${forwardedPath}${parsed.search}`;
+  }
+  next();
+});
+
 // Vercel can invoke this function with either the original `/api/*` path or
 // the path after stripping the function prefix. Mount the same router at both
 // levels so rewrites work consistently across Vercel and local development.
