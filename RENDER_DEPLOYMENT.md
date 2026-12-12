@@ -7,7 +7,7 @@ This guide outlines how to deploy the Kira Secret Skincare headless WooCommerce 
 ## Architecture Overview
 - **Render Web Service (Full-Stack Node.js)**: Runs the Express server, handling secure WooCommerce REST API communication, Store API caching, cart state, checkout processing, and Nomba payment verification.
 - **Client SPA**: Built using Vite and React, served directly by Express in production with SPA fallback (`*`) and asset caching.
-- **Source of Truth**: Existing WordPress/WooCommerce installation (`https://kirasecretskincare1.com`).
+- **Source of Truth**: Existing WordPress/WooCommerce installation (`https://wp.kirasecretskincare1.com`).
 
 ---
 
@@ -35,13 +35,24 @@ In your Render Web Service settings under **Environment**, add the following pro
 | --- | --- | --- |
 | `NODE_ENV` | Production mode flag | `production` |
 | `PORT` | Server listening port | `3000` |
-| `WOOCOMMERCE_STORE_URL` | WordPress store base URL | `https://kirasecretskincare1.com` |
+| `WOOCOMMERCE_STORE_URL` | WordPress store base URL | `https://wp.kirasecretskincare1.com` |
 | `WOOCOMMERCE_CONSUMER_KEY` | WooCommerce REST API key | `ck_...` |
 | `WOOCOMMERCE_CONSUMER_SECRET` | WooCommerce REST API secret | `cs_...` |
 | `ADMIN_PASSCODE` | Secure passcode for `/admin` panel | `YourSecureAdminPasscode` |
 | `NOMBA_CLIENT_ID` | Nomba payment client ID (optional) | `...` |
 | `NOMBA_SECRET_KEY` | Nomba secret key (optional) | `...` |
 | `NOMBA_ACCOUNT_ID` | Nomba account ID (optional) | `...` |
+
+### 4. WordPress Backend Subdomain Setup (`wp.kirasecretskincare1.com`)
+When moving the main domain (`kirasecretskincare1.com`) to Render while keeping WordPress/WooCommerce on `wp.kirasecretskincare1.com`:
+1. In your WordPress hosting (`wp-config.php`, above `/* That's all, stop editing! */`), set:
+   ```php
+   define( 'WP_HOME', 'https://wp.kirasecretskincare1.com' );
+   define( 'WP_SITEURL', 'https://wp.kirasecretskincare1.com' );
+   ```
+   *(Or update `siteurl` and `home` in your WordPress `wp_options` database table to `https://wp.kirasecretskincare1.com`.)*
+2. Clear WP-Optimize / LiteSpeed cache on the WordPress server and check `.htaccess` for any domain-level redirects back to `kirasecretskincare1.com`.
+3. Test `https://wp.kirasecretskincare1.com/wp-admin/` in a private/incognito window (browsers cache old `301` redirects).
 
 ---
 

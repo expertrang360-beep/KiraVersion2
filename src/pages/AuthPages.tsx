@@ -3,6 +3,18 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { applyPageSeo } from '../lib/seo';
 
+function resolveSafeRedirect(fallback = '/my-account'): string {
+  try {
+    const raw = new URLSearchParams(window.location.search).get('redirect') || '';
+    if (raw.startsWith('/') && !raw.startsWith('//')) {
+      return raw;
+    }
+  } catch {
+    // ignore
+  }
+  return fallback;
+}
+
 export function LoginPage() {
   const { customer, loginCustomer, navigate } = useStore();
   const [email, setEmail] = useState('');
@@ -22,7 +34,7 @@ export function LoginPage() {
 
   useEffect(() => {
     if (customer) {
-      navigate('/my-account');
+      navigate(resolveSafeRedirect('/my-account'));
     }
   }, [customer, navigate]);
 
@@ -33,7 +45,7 @@ export function LoginPage() {
 
     try {
       await loginCustomer(email.trim(), password);
-      navigate('/my-account');
+      navigate(resolveSafeRedirect('/my-account'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in');
     } finally {
@@ -111,7 +123,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={busy}
-            className="w-full py-3 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-sm font-medium rounded-md hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] transition-colors disabled:opacity-60"
+            className="w-full py-3 bg-[#2370F4] text-[#FFFFFF] text-sm font-medium rounded-md hover:bg-[#1B5CD1] transition-colors disabled:opacity-60"
           >
             {busy ? 'Please wait...' : 'Sign In'}
           </button>
@@ -166,7 +178,7 @@ export function RegisterPage() {
 
   useEffect(() => {
     if (customer) {
-      navigate('/my-account');
+      navigate(resolveSafeRedirect('/my-account'));
     }
   }, [customer, navigate]);
 
@@ -195,7 +207,7 @@ export function RegisterPage() {
         email: email.trim(),
         password,
       });
-      navigate('/my-account');
+      navigate(resolveSafeRedirect('/my-account'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to register');
     } finally {
@@ -331,7 +343,7 @@ export function RegisterPage() {
           <button
             type="submit"
             disabled={busy || passwordMismatch}
-            className="w-full py-3 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-sm font-medium rounded-md hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] transition-colors disabled:opacity-60"
+            className="w-full py-3 bg-[#2370F4] text-[#FFFFFF] text-sm font-medium rounded-md hover:bg-[#1B5CD1] transition-colors disabled:opacity-60"
           >
             {busy ? 'Creating Account...' : 'Create Account'}
           </button>

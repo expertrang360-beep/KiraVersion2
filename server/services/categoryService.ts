@@ -1,5 +1,10 @@
 import { catalogCache } from '../cache';
-import { assertWooConfiguredInProd, isWooRestConfigured, isWooStoreConfigured } from '../config';
+import {
+  assertWooConfiguredInProd,
+  isWooRestConfigured,
+  isWooStoreConfigured,
+  resolveWooMediaUrl,
+} from '../config';
 import { DEV_CATEGORIES } from '../devFixtures';
 import { wooRestRequest, wooStoreApiRequest } from '../httpClient';
 import { sanitizePlainText, stripHtmlToText } from '../security';
@@ -39,7 +44,7 @@ function mapWooCategory(raw: WooRawCategory): ProductCategory {
     image: raw.image
       ? {
           id: raw.image.id,
-          src: raw.image.src,
+          src: resolveWooMediaUrl(raw.image.src),
           alt: decodeHtmlEntities(sanitizePlainText(raw.image.alt || raw.name, 180)),
         }
       : null,

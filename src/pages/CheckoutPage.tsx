@@ -24,6 +24,7 @@ import {
   ShippingRateSummary,
 } from '../components/shipping';
 import { useStore } from '../context/StoreContext';
+import { trackAnalyticsEvent, trackGtagPurchase } from '../lib/analytics';
 import { apiRequest } from '../lib/apiClient';
 import { formatDateShort, formatMoney, formatOrderStatus } from '../lib/format';
 import { applyPageSeo } from '../lib/seo';
@@ -104,6 +105,16 @@ export function OrderReceivedPage({
         if (!cancelled) {
           setOrder(res.order);
           setGateways(res.gateways || []);
+          trackGtagPurchase(
+            res.order.id,
+            Number(res.order.total || 0),
+            res.order.line_items.map((li) => ({
+              id: li.product_id,
+              name: li.name,
+              quantity: li.quantity,
+              price: Number(li.price || 0),
+            }))
+          );
         }
       })
       .catch((err) => {
@@ -809,6 +820,7 @@ export function OrderPayPage({
 export function CheckoutPage({ verifyMode = false }: { verifyMode?: boolean }) {
   const {
     cart,
+    cartSyncing,
     customer,
     shippingLoading,
     shippingError,
@@ -868,6 +880,16 @@ export function CheckoutPage({ verifyMode = false }: { verifyMode?: boolean }) {
       description: 'Complete your order securely with Kira Secret Skincare.',
       canonicalPath: verifyMode ? '/checkout/verify' : '/checkout',
       noIndex: true,
+    });
+  }, [verifyMode]);
+
+  useEffect(() => {
+    if (verifyMode || !cart.items.length) return;
+    trackAnalyticsEvent({
+      type: 'begin_checkout',
+      path: '/checkout',
+      quantity: cart.item_count,
+      valueNgn: Number(cart.totals.total || cart.totals.subtotal || 0),
     });
   }, [verifyMode]);
 
@@ -973,7 +995,7 @@ export function CheckoutPage({ verifyMode = false }: { verifyMode?: boolean }) {
 
     apiRequest<{ verified: boolean; status: string; message: string }>('/api/payment/nomba/verify', {
       method: 'POST',
-      body: { orderId, orderReference },
+      body: { orderId, orderReference, orderKey: orderKey || undefined },
     })
       .then((res) => {
         setVerifyState({
@@ -1457,8 +1479,8 @@ export function CheckoutPage({ verifyMode = false }: { verifyMode?: boolean }) {
 
             <button
               type="submit"
-              disabled={submitting || shippingLoading || (needsShipping && !hasValidShipping)}
-              className="w-full py-3.5 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-sm font-medium rounded-md hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled={submitting || cartSyncing || shippingLoading || (needsShipping && !hasValidShipping)}
+              className="w-full py-3.5 bg-[#2370F4] text-[#FFFFFF] text-sm font-medium rounded-md hover:bg-[#1B5CD1] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Lock className="w-4 h-4" />
               <span>{submitting ? 'Creating Order...' : 'Place Order'}</span>

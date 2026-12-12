@@ -130,19 +130,19 @@ export function HomePage() {
               <a
                 href="/shop"
                 onClick={(e) => go(e, '/shop')}
-                className="inline-flex items-center gap-2.5 px-7 py-3.5 bg-[#2370F4] hover:bg-[#1B5CD1] text-white text-sm font-semibold rounded-md shadow-xs transition-colors whitespace-nowrap active:scale-[0.98]"
+                className="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 max-w-full bg-[#2370F4] hover:bg-[#1B5CD1] text-white text-sm font-semibold rounded-md shadow-xs transition-colors sm:whitespace-nowrap active:scale-[0.98]"
               >
                 <span>Shop Collection</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </a>
               {cleanWa && (
                 <a
                   href={`https://wa.me/${cleanWa}?text=${encodeURIComponent('Hello Kira Secret Skincare, I need routine guidance for my skin shade.')}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-3.5 border border-[#172337] dark:border-[#F8FAFC] text-[#172337] dark:text-[#F8FAFC] text-sm font-medium rounded-md hover:bg-[#172337] hover:text-white dark:hover:bg-[#F8FAFC] dark:hover:text-[#0B111D] transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 max-w-full border border-[#172337] dark:border-[#F8FAFC] text-[#172337] dark:text-[#F8FAFC] text-sm font-medium rounded-md hover:bg-[#172337] hover:text-white dark:hover:bg-[#F8FAFC] dark:hover:text-[#0B111D] transition-colors sm:whitespace-nowrap"
                 >
-                  <MessageCircle className="w-4 h-4 text-[#2370F4] dark:text-[#60A5FA]" />
+                  <MessageCircle className="w-4 h-4 shrink-0 text-[#2370F4] dark:text-[#60A5FA]" />
                   <span>WhatsApp Skincare Concierge</span>
                 </a>
               )}

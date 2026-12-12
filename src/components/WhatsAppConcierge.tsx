@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { MessageCircle, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { trackAnalyticsEvent } from '../lib/analytics';
 
 export function WhatsAppConcierge() {
   const { cart, currentPath } = useStore();
@@ -45,6 +46,7 @@ export function WhatsAppConcierge() {
         href={waUrl}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={() => trackAnalyticsEvent({ type: 'whatsapp_click', path: currentPath })}
         aria-label="Chat with Kira Secret Skincare concierge on WhatsApp"
         className="pointer-events-auto flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#25D366] text-white shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#25D366] focus:ring-offset-2 dark:focus:ring-offset-[#0B111D]"
       >

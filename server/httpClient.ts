@@ -30,6 +30,7 @@ export interface SimpleHttpResponse {
   ok: boolean;
   status: number;
   headers: Headers;
+  setCookies: string[];
   text: () => Promise<string>;
   json: <T = unknown>() => Promise<T>;
   buffer: () => Promise<Buffer>;
@@ -105,8 +106,17 @@ function requestViaHttpsProxy(
           const rawBuf = Buffer.concat(chunks);
           const rawText = rawBuf.toString('utf8');
           const outHeaders = new Headers();
+          const setCookies: string[] = [];
           for (const [k, v] of Object.entries(upstreamRes.headers)) {
-            if (Array.isArray(v)) {
+            if (k.toLowerCase() === 'set-cookie') {
+              if (Array.isArray(v)) {
+                setCookies.push(...v);
+                outHeaders.set(k, v.join(', '));
+              } else if (typeof v === 'string') {
+                setCookies.push(v);
+                outHeaders.set(k, v);
+              }
+            } else if (Array.isArray(v)) {
               outHeaders.set(k, v.join(', '));
             } else if (typeof v === 'string') {
               outHeaders.set(k, v);
@@ -117,6 +127,7 @@ function requestViaHttpsProxy(
             ok: status >= 200 && status < 300,
             status,
             headers: outHeaders,
+            setCookies,
             text: async () => rawText,
             json: async <T>() => JSON.parse(rawText) as T,
             buffer: async () => rawBuf,
@@ -183,7 +194,41 @@ export async function fetchWithTimeout(
 
   const proxyUrl = getProxyUrl();
   if (proxyUrl) {
-    return requestViaHttpsProxy(target, proxyUrl, { ...init, headers }, timeoutMs);
+    const redirectMode = init.redirect || 'follow';
+    if (redirectMode !== 'follow') {
+      return requestViaHttpsProxy(target, proxyUrl, { ...init, headers }, timeoutMs);
+    }
+
+    let currentUrl = target;
+    let currentMethod = (init.method || 'GET').toUpperCase();
+    let currentBody = init.body;
+    const currentHeaders = new Headers(headers);
+
+    for (let hop = 0; hop <= 5; hop++) {
+      const resp = await requestViaHttpsProxy(
+        currentUrl,
+        proxyUrl,
+        { ...init, method: currentMethod, headers: currentHeaders, body: currentBody },
+        timeoutMs
+      );
+      if ([301, 302, 303, 307, 308].includes(resp.status)) {
+        const location = resp.headers.get('location');
+        if (!location || hop === 5) return resp;
+        const nextUrl = assertSafeExternalUrl(new URL(location, currentUrl).toString());
+        if (resp.status === 301 || resp.status === 302 || resp.status === 303) {
+          currentMethod = 'GET';
+          currentBody = undefined;
+          currentHeaders.delete('Content-Type');
+          currentHeaders.delete('Content-Length');
+        }
+        if (nextUrl.origin !== currentUrl.origin) {
+          currentHeaders.delete('Authorization');
+        }
+        currentUrl = nextUrl;
+        continue;
+      }
+      return resp;
+    }
   }
 
   const controller = new AbortController();
@@ -195,10 +240,18 @@ export async function fetchWithTimeout(
       redirect: init.redirect || 'follow',
       signal: controller.signal,
     });
+    const headerBag = resp.headers as Headers & { getSetCookie?: () => string[] };
+    const setCookies =
+      typeof headerBag.getSetCookie === 'function'
+        ? headerBag.getSetCookie()
+        : resp.headers.get('set-cookie')
+          ? [resp.headers.get('set-cookie') as string]
+          : [];
     return {
       ok: resp.ok,
       status: resp.status,
       headers: resp.headers,
+      setCookies,
       text: () => resp.text(),
       json: <T>() => resp.json() as Promise<T>,
       buffer: async () => Buffer.from(await resp.arrayBuffer()),
@@ -278,11 +331,25 @@ export async function wooRestRequest<T>(
     }
   }
 
+  const rawText = await response.text();
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  const looksLikeHtml = contentType.includes('text/html') || rawText.trimStart().startsWith('<');
+
+  if (looksLikeHtml) {
+    throw new UpstreamApiError(
+      'WooCommerce REST endpoint returned HTML instead of JSON. Ensure WOOCOMMERCE_STORE_URL points directly to your WordPress backend.',
+      response.ok ? 502 : response.status || 502,
+      'UPSTREAM_HTML_RESPONSE'
+    );
+  }
+
   if (!response.ok) {
-    let message = 'WooCommerce API request failed.';
+    let message = `WooCommerce API returned a non-JSON error (HTTP ${response.status}). Check that WOOCOMMERCE_STORE_URL points directly to your WordPress backend.`;
+    let parsedErr = false;
     try {
-      const errJson = (await response.json()) as { message?: string; code?: string };
+      const errJson = JSON.parse(rawText) as { message?: string; code?: string };
       if (errJson?.message) {
+        parsedErr = true;
         message = errJson.message
           .replace(/<[^>]+>/g, '')
           .replace(/&amp;/g, '&')
@@ -293,11 +360,23 @@ export async function wooRestRequest<T>(
     } catch {
       // ignore json parse failure
     }
-    throw new UpstreamApiError(message, response.status, 'WOOCOMMERCE_API_ERROR');
+    throw new UpstreamApiError(
+      message,
+      parsedErr ? response.status : 502,
+      parsedErr ? 'WOOCOMMERCE_API_ERROR' : 'UPSTREAM_NON_JSON_RESPONSE'
+    );
   }
 
-  const data = (await response.json()) as T;
-  return { data, headers: response.headers };
+  try {
+    const data = JSON.parse(rawText) as T;
+    return { data, headers: response.headers };
+  } catch {
+    throw new UpstreamApiError(
+      'WooCommerce REST endpoint returned an invalid JSON response.',
+      502,
+      'UPSTREAM_INVALID_JSON'
+    );
+  }
 }
 
 const storeApiNonceCache = new Map<string, { nonce: string; expiresAt: number }>();
@@ -375,14 +454,28 @@ export async function wooStoreApiRequest<T>(
     });
   }
 
+  const rawText = await response.text();
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  const looksLikeHtml = contentType.includes('text/html') || rawText.trimStart().startsWith('<');
+
+  if (looksLikeHtml) {
+    throw new UpstreamApiError(
+      'WooCommerce Store API returned HTML instead of JSON. Ensure WOOCOMMERCE_STORE_URL points directly to your WordPress backend.',
+      response.ok ? 502 : response.status || 502,
+      'UPSTREAM_HTML_RESPONSE'
+    );
+  }
+
   if (!response.ok) {
     if (response.status === 403 && options.cartToken) {
       storeApiNonceCache.delete(options.cartToken);
     }
-    let message = 'Store API request failed.';
+    let message = `Store API returned a non-JSON error (HTTP ${response.status}). Check that WOOCOMMERCE_STORE_URL points directly to your WordPress backend.`;
+    let parsedErr = false;
     try {
-      const errJson = (await response.json()) as { message?: string };
+      const errJson = JSON.parse(rawText) as { message?: string };
       if (errJson?.message) {
+        parsedErr = true;
         message = errJson.message
           .replace(/<[^>]+>/g, '')
           .replace(/&amp;/g, '&')
@@ -393,9 +486,21 @@ export async function wooStoreApiRequest<T>(
     } catch {
       // ignore
     }
-    throw new UpstreamApiError(message, response.status, 'STORE_API_ERROR');
+    throw new UpstreamApiError(
+      message,
+      parsedErr ? response.status : 502,
+      parsedErr ? 'STORE_API_ERROR' : 'UPSTREAM_NON_JSON_RESPONSE'
+    );
   }
 
-  const data = (await response.json()) as T;
-  return { data, headers: response.headers, cartToken: nextCartToken, nonce: nextNonce };
+  try {
+    const data = JSON.parse(rawText) as T;
+    return { data, headers: response.headers, cartToken: nextCartToken, nonce: nextNonce };
+  } catch {
+    throw new UpstreamApiError(
+      'WooCommerce Store API returned an invalid JSON response.',
+      502,
+      'UPSTREAM_INVALID_JSON'
+    );
+  }
 }

@@ -1,5 +1,10 @@
 import { catalogCache } from '../cache';
-import { assertWooConfiguredInProd, isWooRestConfigured, isWooStoreConfigured } from '../config';
+import {
+  assertWooConfiguredInProd,
+  isWooRestConfigured,
+  isWooStoreConfigured,
+  resolveWooMediaUrl,
+} from '../config';
 import { DEV_PRODUCTS } from '../devFixtures';
 import { UpstreamApiError, wooRestRequest, wooStoreApiRequest } from '../httpClient';
 import { sanitizeHtmlContent, sanitizePlainText, stripHtmlToText } from '../security';
@@ -216,7 +221,7 @@ function mapWooProduct(raw: WooRawProduct): Product {
     })),
     images: (raw.images || []).map((img) => ({
       id: img.id,
-      src: img.src,
+      src: resolveWooMediaUrl(img.src),
       alt: decodeHtmlEntities(sanitizePlainText(img.alt || raw.name, 200)),
       name: img.name ? sanitizePlainText(img.name, 120) : undefined,
     })),
@@ -300,7 +305,7 @@ function mapStoreApiProduct(raw: StoreApiRawProduct): Product {
     })),
     images: (raw.images || []).map((img) => ({
       id: img.id,
-      src: img.src,
+      src: resolveWooMediaUrl(img.src),
       alt: decodeHtmlEntities(sanitizePlainText(img.alt || raw.name, 200)),
       name: img.name ? sanitizePlainText(img.name, 120) : undefined,
     })),

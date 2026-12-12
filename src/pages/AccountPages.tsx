@@ -2467,9 +2467,10 @@ export function LostPasswordPage() {
     setMessage(null);
     setBusy(true);
     try {
+      const trimmed = email.trim();
       const res = await apiRequest<{ message: string }>('/api/auth/lost-password', {
         method: 'POST',
-        body: { email: email.trim() },
+        body: { email: trimmed, identifier: trimmed },
       });
       setMessage(res.message);
       showToast('Password reset instructions processed');
@@ -2492,7 +2493,7 @@ export function LostPasswordPage() {
             Lost Your Password?
           </h1>
           <p className="text-xs text-[#526075] dark:text-[#94A3B8] leading-relaxed">
-            Enter your account email address. If a matching account exists in WordPress, you will receive instructions to set a new password.
+            Enter your account email address or WordPress username. If a matching account exists, WordPress will send password reset instructions.
           </p>
         </div>
 
@@ -2517,16 +2518,17 @@ export function LostPasswordPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label htmlFor="lost-pw-email" className="block text-xs font-medium text-[#526075] dark:text-[#94A3B8] mb-1">
-              Account Email Address
+              Email Address or Username
             </label>
             <input
               id="lost-pw-email"
-              type="email"
-              autoComplete="email"
+              type="text"
+              inputMode="email"
+              autoComplete="username"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder="you@example.com or username"
               className="w-full bg-white dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-md px-3.5 py-2.5 text-sm text-[#172337] dark:text-[#F8FAFC] focus:outline-none focus:border-[#2370F4] dark:focus:border-[#60A5FA]"
             />
           </div>
@@ -2534,7 +2536,7 @@ export function LostPasswordPage() {
           <button
             type="submit"
             disabled={busy}
-            className="w-full py-3 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-sm font-medium rounded-md hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] transition-colors disabled:opacity-60"
+            className="w-full py-3 bg-[#2370F4] text-[#FFFFFF] text-sm font-medium rounded-md hover:bg-[#1B5CD1] transition-colors disabled:opacity-60"
           >
             {busy ? 'Submitting...' : 'Reset Password'}
           </button>

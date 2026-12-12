@@ -185,6 +185,8 @@ export async function submitCheckoutOrder(
             },
           ]
         : [],
+      ...(cart.items_weight ? { total_weight: cart.items_weight } : {}),
+      ...(cart.formatted_weight ? { formatted_weight: cart.formatted_weight } : {}),
       customerId: input.customerId,
       isDevFixture: true,
     };
@@ -328,6 +330,13 @@ export async function submitCheckoutOrder(
       createdOrder.customer_id = input.customerId;
     }
 
+    if (cart.formatted_weight && !createdOrder.formatted_weight) {
+      createdOrder.formatted_weight = cart.formatted_weight;
+    }
+    if (cart.items_weight && !createdOrder.total_weight) {
+      createdOrder.total_weight = cart.items_weight;
+    }
+
     recordAdminOrder(createdOrder);
     const receiptKey = signOrderAccessToken(createdOrder.id, createdOrder.billing?.email || email);
     return {
@@ -381,6 +390,8 @@ export async function submitCheckoutOrder(
           },
         ]
       : [],
+    ...(cart.items_weight ? { total_weight: cart.items_weight } : {}),
+    ...(cart.formatted_weight ? { formatted_weight: cart.formatted_weight } : {}),
   };
 
   recordAdminOrder(order);

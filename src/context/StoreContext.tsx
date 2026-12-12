@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest, setInMemoryCartToken, setInMemorySessionToken } from '../lib/apiClient';
+import { initAnalyticsConfig, trackAnalyticsEvent } from '../lib/analytics';
 import { cachedApiFetch, getCacheEntry, getCachedProductById, setCacheEntry } from '../lib/clientCache';
 import { DEFAULT_NGN_CURRENCY, formatConvertedMoney } from '../lib/format';
 import type {
@@ -342,6 +343,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const recordProductView = useCallback((productId: number) => {
     if (!productId || productId <= 0) return;
+    const cached = getCachedProductById(productId);
+    trackAnalyticsEvent({
+      type: 'product_view',
+      productId,
+      productName: cached?.name,
+      productSlug: cached?.slug,
+      valueNgn: cached ? Number(cached.price || 0) : undefined,
+    });
     setRecentlyViewedIds((prev) => {
       const next = [productId, ...prev.filter((id) => id !== productId)].slice(0, 6);
       try {
@@ -517,6 +526,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       })
       .catch(() => null);
+
+    void initAnalyticsConfig();
   }, [refreshCart, refreshSession]);
 
   const refreshAdminStatus = useCallback(
@@ -648,6 +659,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (res.cartToken) setInMemoryCartToken(res.cartToken);
         setCart(res.cart);
         setShippingUnavailableReason(deriveUnavailableReason(res.cart));
+        trackAnalyticsEvent({
+          type: 'add_to_cart',
+          productId,
+          productName: productSource?.name,
+          productSlug: productSource?.slug,
+          quantity: cleanQty,
+          valueNgn: productSource ? Number(productSource.price || 0) * cleanQty : undefined,
+        });
         if (!productSource) {
           if (shouldOpenDrawer) setCartDrawerOpen(true);
           showToast('Added to your shopping bag');

@@ -59,6 +59,15 @@ export function OrderShippingSummary({ order }: { order: OrderRecord }) {
         </div>
       )}
 
+      {order.formatted_weight && (
+        <div className="pt-2 border-t border-[#E2E8F0] dark:border-[#25344D] flex items-center justify-between text-[#526075] dark:text-[#94A3B8]">
+          <span>Parcel Weight</span>
+          <span className="tabular-nums font-medium text-[#172337] dark:text-[#F8FAFC]">
+            {order.formatted_weight}
+          </span>
+        </div>
+      )}
+
       {order.customer_note && (
         <p className="pt-1 text-[#526075] dark:text-[#94A3B8]">
           Delivery Note: <span className="text-[#172337] dark:text-[#F8FAFC]">{order.customer_note}</span>

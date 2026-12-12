@@ -121,7 +121,9 @@ export function OrderModal() {
           list.find((g) => g.configured) ||
           list[0];
         if (preferred?.id) {
-          setSelectedGateway((prev) => prev || preferred.id);
+          setSelectedGateway((prev) =>
+            list.some((g) => g.id === prev) ? prev : preferred.id
+          );
         }
       })
       .catch(() => null);

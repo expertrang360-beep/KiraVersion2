@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  BarChart3,
   Check,
   CheckCircle2,
   Copy,
@@ -22,6 +23,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
+import { AdminAnalyticsTab } from '../components/admin/AdminAnalyticsTab';
 import { AdminPaymentsTab } from '../components/admin/AdminPaymentsTab';
 import { AdminShippingTab } from '../components/admin/AdminShippingTab';
 import { useStore } from '../context/StoreContext';
@@ -38,6 +40,7 @@ import type {
 
 export type AdminTab =
   | 'overview'
+  | 'analytics'
   | 'orders'
   | 'catalog'
   | 'shipping'
@@ -94,6 +97,13 @@ const TAB_ITEMS: Array<{
     heading: 'Operations Overview',
     subtitle: 'Live order volume, catalog stock posture, payment readiness, and cache health.',
     icon: LayoutDashboard,
+  },
+  {
+    id: 'analytics',
+    label: 'Analytics & SEO',
+    heading: 'Search Engine & Storefront Analytics',
+    subtitle: 'Traffic funnel, top site search terms, GA4 tracking, and Search Console indexing health.',
+    icon: BarChart3,
   },
   {
     id: 'orders',
@@ -1402,6 +1412,11 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                 </div>
               )}
             </div>
+          )}
+
+          {/* ANALYTICS & SEO TAB */}
+          {activeTab === 'analytics' && (
+            <AdminAnalyticsTab adminToken={adminToken} onAuthExpired={handleAuthExpired} />
           )}
 
           {/* SYSTEM & INTEGRATIONS TAB */}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Search, SlidersHorizontal } from 'lucide-react';
 import { ProductCard } from '../components/ProductCard';
 import { useStore } from '../context/StoreContext';
+import { trackAnalyticsEvent } from '../lib/analytics';
 import { cachedApiFetch, getCacheEntry, seedProductCache } from '../lib/clientCache';
 import { applyPageSeo, buildCollectionJsonLd } from '../lib/seo';
 import type { Product, ProductCategory } from '../types/commerce';
@@ -145,6 +146,13 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
         setProducts(list);
         setTotal(res.total || list.length);
         setTotalPages(res.totalPages || 1);
+        if (search.trim()) {
+          trackAnalyticsEvent({
+            type: 'search',
+            searchQuery: search.trim(),
+            resultsCount: res.total || list.length,
+          });
+        }
       })
       .catch((err) => {
         if (cancelled || (existing?.data?.products && existing.data.products.length > 0)) return;
@@ -420,13 +428,34 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
             ))}
           </div>
         ) : products.length === 0 ? (
-          <div className="bg-[#F4F7FC]/60 dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg p-12 text-center">
-            <p className="font-display text-2xl text-[#172337] dark:text-[#F8FAFC]">
-              No formulations match these filters
-            </p>
-            <p className="mt-2 text-sm text-[#526075] dark:text-[#94A3B8]">
-              Try clearing your search keyword or adjusting price and category filters.
-            </p>
+          <div className="bg-[#F4F7FC]/60 dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg p-8 sm:p-12 text-center space-y-5">
+            <div>
+              <p className="font-display text-2xl text-[#172337] dark:text-[#F8FAFC]">
+                No formulations match these filters
+              </p>
+              <p className="mt-2 text-sm text-[#526075] dark:text-[#94A3B8]">
+                Try clearing your search keyword or exploring a popular skincare concern below.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {['Halfcast', 'Glow Oil', 'Face Cream', 'Shower Gel', 'Serum', 'Organic Powder'].map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory('');
+                    setMinPrice('');
+                    setMaxPrice('');
+                    setInStockOnly(false);
+                    setPage(1);
+                    setSearch(term);
+                  }}
+                  className="px-3 py-1.5 text-xs font-medium bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA] transition-colors"
+                >
+                  {term}
+                </button>
+              ))}
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -437,7 +466,7 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
                 setInStockOnly(false);
                 navigate('/shop');
               }}
-              className="mt-6 px-5 py-2.5 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium rounded-md"
+              className="px-5 py-2.5 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium rounded-md"
             >
               Reset Filters
             </button>

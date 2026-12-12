@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
-import { Globe, Heart, Menu, Moon, Search, ShoppingBag, Sun, User, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Globe, Heart, Menu, Moon, Search, ShoppingBag, Sun, User, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import type { CurrencyCode } from '../types/commerce';
+import { apiRequest } from '../lib/apiClient';
+import type { CurrencyCode, SearchSuggestionResponse } from '../types/commerce';
 import { PWAInstallButton } from './PWAInstallButton';
+import { SmartImage } from './SmartImage';
 
 export function Navbar() {
   const {
@@ -11,6 +13,7 @@ export function Navbar() {
     currencies,
     currency,
     setCurrencyCode,
+    formatPrice,
     cart,
     setCartDrawerOpen,
     customer,
@@ -24,6 +27,10 @@ export function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [suggestions, setSuggestions] = useState<SearchSuggestionResponse | null>(null);
+  const [suggestLoading, setSuggestLoading] = useState(false);
+  const [activeSuggestIdx, setActiveSuggestIdx] = useState(-1);
+  const searchPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!mobileMenuOpen && !searchOpen) return;
@@ -37,6 +44,50 @@ export function Navbar() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileMenuOpen, searchOpen]);
 
+  useEffect(() => {
+    if (!searchOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (searchPanelRef.current && !searchPanelRef.current.contains(e.target as Node)) {
+        // Only close suggestions when clicking outside the search dropdown/header
+        const target = e.target as HTMLElement | null;
+        if (!target?.closest('header')) {
+          setSearchOpen(false);
+        }
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [searchOpen]);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    const trimmed = searchTerm.trim();
+    setActiveSuggestIdx(-1);
+
+    let cancelled = false;
+    setSuggestLoading(trimmed.length >= 2);
+
+    const timer = window.setTimeout(() => {
+      apiRequest<SearchSuggestionResponse>(
+        `/api/search/suggest?q=${encodeURIComponent(trimmed)}&limit=6`
+      )
+        .then((res) => {
+          if (!cancelled) setSuggestions(res);
+        })
+        .catch(() => {
+          if (!cancelled) setSuggestions(null);
+        })
+        .finally(() => {
+          if (!cancelled) setSuggestLoading(false);
+        });
+    }, trimmed.length >= 2 ? 190 : 0);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [searchOpen, searchTerm]);
+
   const handleLink = (e: React.MouseEvent, to: string) => {
     e.preventDefault();
     setMobileMenuOpen(false);
@@ -46,6 +97,14 @@ export function Navbar() {
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const productsList = suggestions?.products || [];
+    if (activeSuggestIdx >= 0 && activeSuggestIdx < productsList.length) {
+      const picked = productsList[activeSuggestIdx];
+      setSearchOpen(false);
+      setMobileMenuOpen(false);
+      navigate(`/product/${picked.slug}`);
+      return;
+    }
     const q = searchTerm.trim();
     setSearchOpen(false);
     setMobileMenuOpen(false);
@@ -69,13 +128,13 @@ export function Navbar() {
   return (
     <>
       {!bannerDismissed && (
-        <div className="bg-[#2370F4] text-white text-[11px] sm:text-xs py-1.5 px-4 flex items-center justify-between gap-4 font-medium">
-          <div className="hidden lg:flex items-center gap-4 text-white/90">
+        <div className="bg-[#2370F4] text-white text-[11px] sm:text-xs py-1.5 px-3 sm:px-4 flex items-center justify-between gap-2 sm:gap-4 font-medium overflow-hidden">
+          <div className="hidden lg:flex items-center gap-4 text-white/90 shrink-0">
             <span>Welcome to Our Store!</span>
             <span aria-hidden="true" className="opacity-60">|</span>
             <span>Tel: +234 703 653 5661</span>
           </div>
-          <p className="text-center tracking-wide truncate mx-auto">
+          <p className="min-w-0 flex-1 text-center tracking-wide truncate">
             Kira Secret Skincare · Quality Cosmetics · Lagos Dispatch, Nationwide &amp; Diaspora Delivery
           </p>
           <div className="flex items-center gap-3 shrink-0">
@@ -92,15 +151,15 @@ export function Navbar() {
         </div>
       )}
 
-      <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0B111D]/95 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#25344D]">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 sm:gap-8">
-          {/* Zone 1: Brand Logo & Wordmark */}
-          <div className="flex items-center gap-3 shrink-0">
+      <header className="sticky top-0 z-40 w-full bg-white/95 dark:bg-[#0B111D]/95 backdrop-blur-md border-b border-[#E2E8F0] dark:border-[#25344D]">
+        <div className="max-w-[1280px] mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4 lg:gap-6">
+          {/* Zone 1: Brand Logo */}
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="md:hidden -ml-2 p-2.5 text-[#172337] dark:text-[#F8FAFC] hover:bg-[#F4F7FC] dark:hover:bg-[#131C2E] rounded-md transition-colors"
+              className="lg:hidden -ml-1.5 min-w-[40px] min-h-[40px] flex items-center justify-center text-[#172337] dark:text-[#F8FAFC] hover:bg-[#F4F7FC] dark:hover:bg-[#131C2E] rounded-md transition-colors shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -113,7 +172,7 @@ export function Navbar() {
               <img
                 src="/kira-logo.png"
                 alt="Kira Secret Skincare"
-                className="h-9 sm:h-10 w-auto object-contain transition-transform group-hover:scale-105"
+                className="h-7 sm:h-9 lg:h-10 w-auto max-w-[112px] sm:max-w-[148px] object-contain transition-transform group-hover:scale-105"
               />
             </a>
           </div>
@@ -121,7 +180,7 @@ export function Navbar() {
           {/* Zone 2: Concise single-line text navigation links */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-6 lg:gap-7 text-sm text-[#526075] dark:text-[#94A3B8]"
+            className="hidden lg:flex items-center gap-4 xl:gap-6 min-w-0 text-[13px] xl:text-sm text-[#526075] dark:text-[#94A3B8]"
           >
             {navItems.map((item) => {
               const active = item.href === '/' ? currentPath === '/' : currentPath.startsWith(item.href);
@@ -130,7 +189,7 @@ export function Navbar() {
                   key={item.href}
                   href={item.href}
                   onClick={(e) => handleLink(e, item.href)}
-                  className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors duration-150 ${
+                  className={`whitespace-nowrap shrink-0 max-w-[120px] truncate py-1 border-b-2 transition-colors duration-150 ${
                     active
                       ? 'text-[#2370F4] dark:text-[#60A5FA] border-[#2370F4] dark:border-[#60A5FA] font-bold'
                       : 'border-transparent hover:text-[#2370F4] dark:hover:text-[#60A5FA] hover:border-[#2370F4]/50 dark:hover:border-[#60A5FA]/50 font-medium'
@@ -142,26 +201,32 @@ export function Navbar() {
             })}
           </nav>
 
-          {/* Zone 3: Essential Storefront Controls & Shopping Bag */}
+          {/* Zone 3: Currency Switcher (header on sm+, floating icon on mobile), Utility Icons & Icon-Only Cart */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <PWAInstallButton />
-            <div className="hidden sm:flex items-center">
+            <div className="hidden sm:flex items-center shrink-0">
               <label htmlFor="header-currency-select" className="sr-only">
                 Select currency
               </label>
-              <select
-                id="header-currency-select"
-                aria-label="Display currency"
-                value={currency.code}
-                onChange={(e) => setCurrencyCode(e.target.value as CurrencyCode)}
-                className="h-9 bg-transparent border border-[#E2E8F0] dark:border-[#25344D] rounded-md px-2 text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA] focus:outline-none cursor-pointer tabular-nums"
-              >
-                {currencies.map((c) => (
-                  <option key={c.code} value={c.code} className="bg-[#FFFFFF] dark:bg-[#131C2E]">
-                    {c.code} ({c.symbol})
-                  </option>
-                ))}
-              </select>
+              <div className="relative flex items-center">
+                <Globe
+                  className="w-3.5 h-3.5 text-[#526075] dark:text-[#94A3B8] absolute left-2.5 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <select
+                  id="header-currency-select"
+                  aria-label="Display currency"
+                  value={currency.code}
+                  onChange={(e) => setCurrencyCode(e.target.value as CurrencyCode)}
+                  className="h-10 bg-transparent border border-[#E2E8F0] dark:border-[#25344D] rounded-md pl-7 pr-2 text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2370F4] cursor-pointer tabular-nums"
+                >
+                  {currencies.map((c) => (
+                    <option key={c.code} value={c.code} className="bg-[#FFFFFF] dark:bg-[#131C2E]">
+                      {c.code} ({c.symbol})
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <button
@@ -169,7 +234,7 @@ export function Navbar() {
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
-              className="min-w-[38px] min-h-[38px] flex items-center justify-center text-[#172337] dark:text-[#F8FAFC] hover:bg-[#F4F7FC] dark:hover:bg-[#131C2E] rounded-md transition-colors"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[#172337] dark:text-[#F8FAFC] hover:bg-[#F4F7FC] dark:hover:bg-[#131C2E] rounded-md transition-colors"
             >
               {theme === 'dark' ? (
                 <Sun className="w-[18px] h-[18px]" strokeWidth={1.6} />
@@ -183,7 +248,7 @@ export function Navbar() {
               onClick={() => setSearchOpen((v) => !v)}
               aria-label="Search products"
               aria-expanded={searchOpen}
-              className="min-w-[38px] min-h-[38px] flex items-center justify-center text-[#172337] dark:text-[#F8FAFC] hover:bg-[#F4F7FC] dark:hover:bg-[#131C2E] rounded-md transition-colors"
+              className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[#172337] dark:text-[#F8FAFC] hover:bg-[#F4F7FC] dark:hover:bg-[#131C2E] rounded-md transition-colors"
             >
               <Search className="w-[18px] h-[18px]" strokeWidth={1.6} />
             </button>
@@ -192,7 +257,7 @@ export function Navbar() {
               href={customer ? '/my-account' : '/login'}
               onClick={(e) => handleLink(e, customer ? '/my-account' : '/login')}
               aria-label={customer ? 'My Account' : 'Sign in'}
-              className="hidden sm:flex min-w-[38px] min-h-[38px] items-center justify-center text-[#172337] dark:text-[#F8FAFC] hover:bg-[#F4F7FC] dark:hover:bg-[#131C2E] rounded-md transition-colors"
+              className="hidden sm:flex min-w-[40px] min-h-[40px] items-center justify-center text-[#172337] dark:text-[#F8FAFC] hover:bg-[#F4F7FC] dark:hover:bg-[#131C2E] rounded-md transition-colors"
             >
               <User className="w-[18px] h-[18px]" strokeWidth={1.6} />
             </a>
@@ -201,11 +266,11 @@ export function Navbar() {
               href="/wishlist"
               onClick={(e) => handleLink(e, '/wishlist')}
               aria-label={`Wishlist (${wishlistIds.length} items)`}
-              className="hidden sm:flex min-w-[38px] min-h-[38px] items-center justify-center gap-1 px-2 text-[#172337] dark:text-[#F8FAFC] hover:bg-[#F4F7FC] dark:hover:bg-[#131C2E] rounded-md transition-colors"
+              className="hidden sm:flex relative min-w-[40px] min-h-[40px] items-center justify-center text-[#172337] dark:text-[#F8FAFC] hover:bg-[#F4F7FC] dark:hover:bg-[#131C2E] rounded-md transition-colors"
             >
               <Heart className="w-[18px] h-[18px]" strokeWidth={1.6} />
               {wishlistIds.length > 0 && (
-                <span className="text-xs tabular-nums text-[#526075] dark:text-[#94A3B8]">
+                <span className="absolute top-1 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-[10px] font-bold flex items-center justify-center tabular-nums leading-none">
                   {wishlistIds.length}
                 </span>
               )}
@@ -214,54 +279,199 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => setCartDrawerOpen(true)}
-              aria-label={`Shopping bag (${cart.item_count} items)`}
-              className="min-w-[44px] min-h-[38px] px-3 flex items-center justify-center gap-2 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] rounded-md text-xs font-medium tracking-wide whitespace-nowrap shrink-0 transition-colors"
+              aria-label={`Shopping cart (${cart.item_count} ${cart.item_count === 1 ? 'item' : 'items'})`}
+              title={`Cart (${cart.item_count})`}
+              className="relative min-w-[40px] min-h-[40px] flex items-center justify-center text-[#172337] dark:text-[#F8FAFC] hover:bg-[#F4F7FC] dark:hover:bg-[#131C2E] rounded-md transition-colors shrink-0"
             >
-              <ShoppingBag className="w-4 h-4" strokeWidth={1.6} />
-              <span className="tabular-nums">Bag ({cart.item_count})</span>
+              <ShoppingBag className="w-[19px] h-[19px]" strokeWidth={1.7} />
+              {cart.item_count > 0 && (
+                <span className="absolute top-1 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[#2370F4] text-white text-[10px] font-bold flex items-center justify-center tabular-nums leading-none">
+                  {cart.item_count}
+                </span>
+              )}
             </button>
           </div>
         </div>
 
-        {/* Inline Expandable Search Bar */}
+        {/* Inline Expandable Instant Search Engine */}
         {searchOpen && (
-          <div className="border-t border-[#E2E8F0] dark:border-[#25344D] bg-[#FFFFFF] dark:bg-[#0B111D] px-4 sm:px-6 lg:px-8 py-3">
-            <form onSubmit={handleSearchSubmit} className="max-w-2xl mx-auto flex items-center gap-3">
-              <Search className="w-4 h-4 text-[#526075] dark:text-[#94A3B8] shrink-0" />
-              <label htmlFor="header-product-search" className="sr-only">
-                Search products
-              </label>
-              <input
-                id="header-product-search"
-                type="search"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search serums, ceramide creams, cleansers, SKU..."
-                autoFocus
-                className="w-full bg-transparent text-sm text-[#172337] dark:text-[#F8FAFC] placeholder:text-[#526075]/70 dark:placeholder:text-[#94A3B8]/70 py-2 focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="px-4 py-2 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium rounded-md whitespace-nowrap shrink-0 hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] transition-colors"
+          <div
+            ref={searchPanelRef}
+            className="border-t border-[#E2E8F0] dark:border-[#25344D] bg-[#FFFFFF] dark:bg-[#0B111D] px-4 sm:px-6 lg:px-8 py-3 shadow-lg"
+          >
+            <div className="max-w-3xl mx-auto">
+              <form onSubmit={handleSearchSubmit} className="flex items-center gap-3">
+                <Search className="w-4 h-4 text-[#526075] dark:text-[#94A3B8] shrink-0" />
+                <label htmlFor="header-product-search" className="sr-only">
+                  Search products
+                </label>
+                <input
+                  id="header-product-search"
+                  type="search"
+                  role="combobox"
+                  aria-expanded={searchOpen}
+                  aria-controls="instant-search-results"
+                  aria-autocomplete="list"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onKeyDown={(e) => {
+                    const maxIdx = (suggestions?.products.length || 0) - 1;
+                    if (e.key === 'ArrowDown' && maxIdx >= 0) {
+                      e.preventDefault();
+                      setActiveSuggestIdx((i) => (i < maxIdx ? i + 1 : 0));
+                    } else if (e.key === 'ArrowUp' && maxIdx >= 0) {
+                      e.preventDefault();
+                      setActiveSuggestIdx((i) => (i > 0 ? i - 1 : maxIdx));
+                    }
+                  }}
+                  placeholder="Search serums, halfcast lotions, glow oils, soaps, SKU..."
+                  autoFocus
+                  className="w-full bg-transparent text-sm text-[#172337] dark:text-[#F8FAFC] placeholder:text-[#526075]/70 dark:placeholder:text-[#94A3B8]/70 py-2 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium rounded-md whitespace-nowrap shrink-0 hover:bg-[#22324F] dark:hover:bg-[#E2E8F0] transition-colors"
+                >
+                  Search
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(false)}
+                  aria-label="Close search"
+                  className="p-2 text-[#526075] dark:text-[#94A3B8] hover:text-[#172337] dark:hover:text-[#F8FAFC]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </form>
+
+              {/* Live Search Results & Popular Queries */}
+              <div
+                id="instant-search-results"
+                className="mt-2 pt-3 border-t border-[#E2E8F0]/70 dark:border-[#25344D]/70 max-h-[65vh] overflow-y-auto"
               >
-                Search
-              </button>
-              <button
-                type="button"
-                onClick={() => setSearchOpen(false)}
-                aria-label="Close search"
-                className="p-2 text-[#526075] dark:text-[#94A3B8] hover:text-[#172337] dark:hover:text-[#F8FAFC]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </form>
+                {searchTerm.trim().length < 2 ? (
+                  <div className="space-y-2.5 pb-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#526075] dark:text-[#94A3B8]">
+                      Popular Searches
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {(suggestions?.popularQueries || ['halfcast', 'glow oil', 'face cream', 'shower gel', 'serum']).map((term) => (
+                        <button
+                          key={term}
+                          type="button"
+                          onClick={() => setSearchTerm(term)}
+                          className="px-3 py-1.5 text-xs font-medium bg-[#F4F7FC] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA] transition-colors capitalize"
+                        >
+                          {term}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : suggestLoading && !suggestions?.products.length ? (
+                  <div className="py-4 space-y-2 animate-pulse">
+                    {[1, 2, 3].map((n) => (
+                      <div key={n} className="h-12 bg-[#F4F7FC] dark:bg-[#131C2E] rounded-md" />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {suggestions && suggestions.categories.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#526075] dark:text-[#94A3B8]">
+                          Categories:
+                        </span>
+                        {suggestions.categories.map((cat) => (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={(e) => handleLink(e, `/product-category/${cat.slug}`)}
+                            className="px-2.5 py-1 text-xs font-medium bg-[#F4F7FC] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] transition-colors"
+                          >
+                            {cat.name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {suggestions && suggestions.products.length > 0 ? (
+                      <div className="divide-y divide-[#E2E8F0]/60 dark:divide-[#25344D]/60">
+                        {suggestions.products.map((item, idx) => (
+                          <a
+                            key={item.id}
+                            href={`/product/${item.slug}`}
+                            onClick={(e) => handleLink(e, `/product/${item.slug}`)}
+                            className={`flex items-center justify-between gap-3 py-2.5 px-2 rounded-md transition-colors ${
+                              idx === activeSuggestIdx
+                                ? 'bg-[#F4F7FC] dark:bg-[#131C2E]'
+                                : 'hover:bg-[#F4F7FC]/70 dark:hover:bg-[#131C2E]/70'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-11 h-11 rounded-md overflow-hidden bg-[#F4F7FC] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] shrink-0">
+                                {item.image && (
+                                  <SmartImage
+                                    src={item.image}
+                                    alt={item.name}
+                                    className="w-full h-full object-cover"
+                                  />
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-[#172337] dark:text-[#F8FAFC] truncate">
+                                  {item.name}
+                                </p>
+                                <p className="text-xs text-[#526075] dark:text-[#94A3B8] truncate">
+                                  {item.category}
+                                  {item.sku ? ` · SKU ${item.sku}` : ''}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <p className="text-sm font-semibold text-[#172337] dark:text-[#F8FAFC] tabular-nums">
+                                {formatPrice(item.price)}
+                              </p>
+                              <p className="text-[11px] text-[#526075] dark:text-[#94A3B8]">
+                                {item.stock_status === 'instock' ? 'In stock' : 'Out of stock'}
+                              </p>
+                            </div>
+                          </a>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="py-3 text-xs text-[#526075] dark:text-[#94A3B8]">
+                        No instant matches for &ldquo;{searchTerm.trim()}&rdquo;. Press Search to check the full catalog.
+                      </p>
+                    )}
+
+                    <div className="pt-1 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const q = searchTerm.trim();
+                          setSearchOpen(false);
+                          navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/shop');
+                        }}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2370F4] dark:text-[#60A5FA] hover:underline"
+                      >
+                        <span>
+                          {suggestions && suggestions.totalMatched > 0
+                            ? `View all ${suggestions.totalMatched} matching results`
+                            : 'Search full catalog'}
+                        </span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
       </header>
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden">
+        <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
             aria-hidden="true"
             className="fixed inset-0 bg-[#172337]/50 dark:bg-black/70 backdrop-blur-xs"

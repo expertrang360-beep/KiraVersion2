@@ -1,5 +1,5 @@
 import { catalogCache } from '../cache';
-import { assertWooConfiguredInProd, isDevFixtureMode } from '../config';
+import { assertWooConfiguredInProd, isDevFixtureMode, resolveWooMediaUrl } from '../config';
 import { DEV_PRODUCTS } from '../devFixtures';
 import { wooRestRequest } from '../httpClient';
 import { sanitizePlainText } from '../security';
@@ -54,7 +54,7 @@ function mapVariation(raw: WooRawVariation): ProductVariation {
     image: raw.image
       ? {
           id: raw.image.id,
-          src: raw.image.src,
+          src: resolveWooMediaUrl(raw.image.src),
           alt: sanitizePlainText(raw.image.alt || '', 180),
         }
       : null,

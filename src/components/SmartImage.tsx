@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 
 interface SmartImageProps {
@@ -11,6 +11,16 @@ interface SmartImageProps {
   fetchPriority?: 'high' | 'low' | 'auto';
 }
 
+function normalizeStorefrontImageUrl(raw?: string | null): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  return trimmed.replace(
+    /^https?:\/\/(?:www\.)?kirasecretskincare1\.com(\/wp-(?:content|includes)\/)/i,
+    'https://wp.kirasecretskincare1.com$1'
+  );
+}
+
 export function SmartImage({
   src,
   alt,
@@ -20,9 +30,14 @@ export function SmartImage({
   loading = 'lazy',
   fetchPriority,
 }: SmartImageProps) {
+  const resolvedSrc = normalizeStorefrontImageUrl(src);
   const [failed, setFailed] = useState(false);
 
-  if (!src || failed) {
+  useEffect(() => {
+    setFailed(false);
+  }, [resolvedSrc]);
+
+  if (!resolvedSrc || failed) {
     return (
       <div
         role="img"
@@ -39,7 +54,7 @@ export function SmartImage({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       width={width}
       height={height}

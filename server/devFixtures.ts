@@ -16,7 +16,7 @@ export const DEV_CATEGORIES: ProductCategory[] = [
     "count": 267,
     "image": {
       "id": 13038,
-      "src": "https://kirasecretskincare1.com/wp-content/uploads/Customers_reviews/2026/01/comment_idScreenshot_1.png",
+      "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/Customers_reviews/2026/01/comment_idScreenshot_1.png",
       "alt": "Accessories/KIRASECRET"
     }
   },
@@ -28,7 +28,7 @@ export const DEV_CATEGORIES: ProductCategory[] = [
     "count": 160,
     "image": {
       "id": 12730,
-      "src": "https://kirasecretskincare1.com/wp-content/uploads/2025/09/1000377743.jpg",
+      "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2025/09/1000377743.jpg",
       "alt": "Concentrate/Serums/Oils"
     }
   },
@@ -40,7 +40,7 @@ export const DEV_CATEGORIES: ProductCategory[] = [
     "count": 87,
     "image": {
       "id": 12672,
-      "src": "https://kirasecretskincare1.com/wp-content/uploads/2025/09/1000298864.jpg",
+      "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2025/09/1000298864.jpg",
       "alt": "Soaps"
     }
   },
@@ -52,7 +52,7 @@ export const DEV_CATEGORIES: ProductCategory[] = [
     "count": 72,
     "image": {
       "id": 13107,
-      "src": "https://kirasecretskincare1.com/wp-content/uploads/2025/09/1000586012.jpg",
+      "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2025/09/1000586012.jpg",
       "alt": "Tubes"
     }
   },
@@ -72,7 +72,7 @@ export const DEV_CATEGORIES: ProductCategory[] = [
     "count": 63,
     "image": {
       "id": 12670,
-      "src": "https://kirasecretskincare1.com/wp-content/uploads/2025/09/1000298861.png",
+      "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2025/09/1000298861.png",
       "alt": "Lotions/Cream"
     }
   },
@@ -108,7 +108,7 @@ export const DEV_CATEGORIES: ProductCategory[] = [
     "count": 25,
     "image": {
       "id": 12735,
-      "src": "https://kirasecretskincare1.com/wp-content/uploads/2025/09/1000377814.jpg",
+      "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2025/09/1000377814.jpg",
       "alt": "Cleansers/Toner"
     }
   },
@@ -144,7 +144,7 @@ export const DEV_CATEGORIES: ProductCategory[] = [
     "count": 12,
     "image": {
       "id": 12747,
-      "src": "https://kirasecretskincare1.com/wp-content/uploads/2025/09/1000389919.jpg",
+      "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2025/09/1000389919.jpg",
       "alt": "Acids"
     }
   },
@@ -164,7 +164,7 @@ export const DEV_CATEGORIES: ProductCategory[] = [
     "count": 5,
     "image": {
       "id": 12733,
-      "src": "https://kirasecretskincare1.com/wp-content/uploads/2025/09/1000377768.jpg",
+      "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2025/09/1000377768.jpg",
       "alt": "Butters"
     }
   },
@@ -220,7 +220,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 13426,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/03/1000717219.png",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/03/1000717219.png",
         "alt": "BASE FACE CREAM ACTIVE 500ml To use as your Face Cream Base is already active just add Ur Face Cream Booster and mix and Package 16.907 oz"
       }
     ],
@@ -256,7 +256,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 13742,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/05/1001060817.png",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/05/1001060817.png",
         "alt": "BIOCOS DARKSPOT CORRECTING TUBE CREAM with VITAMIN C 60ml"
       }
     ],
@@ -292,7 +292,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 13499,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/03/1000833293.png",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/03/1000833293.png",
         "alt": "CARAMEL GLOW BODY BRIGHTENING LOTION 2.5Liter Very NOURISHING, Glowing on the skin 84.535 ounces WHOLESALE"
       }
     ],
@@ -328,7 +328,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 13494,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/03/1000823299.png",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/03/1000823299.png",
         "alt": "COCO GLUCOSIDE 50ML"
       }
     ],
@@ -364,7 +364,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 13490,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/03/1000823271.png",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/03/1000823271.png",
         "alt": "ETHANOL 50ml"
       }
     ],
@@ -400,7 +400,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 13102,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/02/1000577192-1.jpg",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/02/1000577192-1.jpg",
         "alt": "EZANIC AZELAIC ACID 20% GEL 15gram"
       }
     ],
@@ -441,7 +441,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 13637,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/04/1000930413.png",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/04/1000930413.png",
         "alt": "FACIAL CLEANSER WHITENING FACIAL CLEANSER 100ML It Whiten and Clear Blemishes, Discolouration &amp; Darkspot out of your face Fast"
       }
     ],
@@ -477,7 +477,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 13790,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/06/1001208037.jpg",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/06/1001208037.jpg",
         "alt": "FLORIS DUO ANTI TACHES GOMMANT SERUM 350g TO CLEAR DARK KNUCKLE HANDS,FEET,ELBOW"
       }
     ],
@@ -513,7 +513,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 14216,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/09/1001887774.jpg",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/09/1001887774.jpg",
         "alt": "HALFCAST STRONG WHITENING BIG SET FAST ACTION 15Shade 1.2kg Super STRONG WHITENING It Whiten the skin Very Fast 40.577 oz"
       }
     ],
@@ -549,7 +549,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 14206,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/09/1001886615.jpg",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/09/1001886615.jpg",
         "alt": "HALFCAST STRONG WHITENING BIG SET FAST ACTION 15Shade 1.7kg Super STRONG WHITENING It Whiten the skin Very Fast 57.484 oz"
       }
     ],
@@ -585,7 +585,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 14208,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/09/1001886686.jpg",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/09/1001886686.jpg",
         "alt": "HALFCAST STRONG WHITENING BIG SET FAST ACTION 15Shade 1.9kg Super STRONG WHITENING It Whiten the skin Very Fast 64.247 oz"
       }
     ],
@@ -621,7 +621,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 14210,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/09/1001886750.jpg",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/09/1001886750.jpg",
         "alt": "HALFCAST STRONG WHITENING BIG SET FAST ACTION 15Shade 2kg Super STRONG WHITENING It Whiten the skin Very Fast 67.628 oz"
       }
     ],
@@ -657,7 +657,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 14290,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/10/1002110882.jpg",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/10/1002110882.jpg",
         "alt": "RDL BABY FACE HYDROQUINONE 4% TRETINOIN CLEANSER SOLUTION 3 For Melasma,ANTI Acne,Dark spotRDL BABY FACE HYDROQUINONE 4% TRETINOIN CLEANSER SOLUTION 3 For Melasma,ANTI Acne,Dark spot"
       }
     ],
@@ -693,7 +693,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 14264,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/10/1002014214.jpg",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/10/1002014214.jpg",
         "alt": "HALFCAST STRONG WHITENING BIG SET FAST ACTION 15SHADE It Whiten and Glow up the skin Very Fast 2.4kg 81.154 oz"
       }
     ],
@@ -729,7 +729,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 14248,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/09/1001966155.jpg",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/09/1001966155.jpg",
         "alt": "VEETGOLD GLUTA HYA EXTRA WHITENING SERUM SOAP 200g"
       }
     ],
@@ -765,7 +765,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 14214,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/09/1001887618.jpg",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/09/1001887618.jpg",
         "alt": "HALFCAST STRONG WHITENING FULL SET FAST ACTION 15Shade 2.4kg Super STRONG WHITENING It Whiten the skin Very Fast 81.154 oz"
       }
     ],
@@ -801,7 +801,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 14212,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/09/1001887612.jpg",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/09/1001887612.jpg",
         "alt": "HALFCAST STRONG WHITENING FULL SET FAST ACTION 15Shade 2.1kg Super STRONG WHITENING It Whiten the skin Very Fast 71.009 oz"
       }
     ],
@@ -837,7 +837,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 14194,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/08/1001873169.jpg",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/08/1001873169.jpg",
         "alt": "VITAMIN C ORANGE BRIGHTENING FACE BAR SOAP 100gram  3.527 oz"
       }
     ],
@@ -873,7 +873,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 13855,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/07/1001486521.jpg",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/07/1001486521.jpg",
         "alt": "VITA WHITE C FAST ACTION TUBE CREAM 50G PEAU DE REVE PARIS"
       }
     ],
@@ -914,7 +914,7 @@ export const DEV_PRODUCTS: Product[] = [
     "images": [
       {
         "id": 13849,
-        "src": "https://kirasecretskincare1.com/wp-content/uploads/2026/07/1001474893.jpg",
+        "src": "https://wp.kirasecretskincare1.com/wp-content/uploads/2026/07/1001474893.jpg",
         "alt": "LACTIC ACID 50ML"
       }
     ],

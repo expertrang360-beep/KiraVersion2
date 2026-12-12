@@ -21,6 +21,15 @@ export function ShippingRateSummary({
         <span className="tabular-nums">{formatPrice(cart.totals.subtotal, cart.currency.code)}</span>
       </div>
 
+      {cart.formatted_weight && (
+        <div className="flex justify-between text-[#526075] dark:text-[#94A3B8]">
+          <span>Parcel Weight</span>
+          <span className="tabular-nums font-medium text-[#172337] dark:text-[#F8FAFC]">
+            {cart.formatted_weight}
+          </span>
+        </div>
+      )}
+
       {Number(cart.totals.discount_total) > 0 && (
         <div className="flex justify-between text-[#2370F4] dark:text-[#60A5FA]">
           <span>Discount</span>

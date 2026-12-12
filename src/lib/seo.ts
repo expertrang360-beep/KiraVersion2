@@ -1,6 +1,6 @@
 import type { Product, ProductReview } from '../types/commerce';
 
-const DEFAULT_OG_IMAGE = '/src/assets/images/hero_kira_editorial_1796899658661.jpg';
+const DEFAULT_OG_IMAGE = '/kira-mobile-logo.png';
 
 export interface SeoConfig {
   title: string;
@@ -20,6 +20,21 @@ function setMetaTag(attr: 'name' | 'property', key: string, content: string): vo
     document.head.appendChild(el);
   }
   el.setAttribute('content', content);
+}
+
+export function applySearchConsoleVerification(rawToken: string | undefined | null): void {
+  const token = (rawToken || '').trim();
+  const existing = document.querySelector('meta[name="google-site-verification"]');
+  if (!token) {
+    if (existing) existing.remove();
+    return;
+  }
+  // Support either full meta tag paste or raw verification content token
+  const match = token.match(/content=["']([^"']+)["']/i);
+  const cleanCode = match ? match[1].trim() : token;
+  if (cleanCode) {
+    setMetaTag('name', 'google-site-verification', cleanCode);
+  }
 }
 
 export function applyPageSeo(config: SeoConfig): void {

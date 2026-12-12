@@ -13,7 +13,7 @@ services:
       - key: PORT
         value: 3000
       - key: WOOCOMMERCE_STORE_URL
-        value: https://kirasecretskincare1.com
+        value: https://wp.kirasecretskincare1.com
       - key: WOOCOMMERCE_CONSUMER_KEY
         sync: false
       - key: WOOCOMMERCE_CONSUMER_SECRET

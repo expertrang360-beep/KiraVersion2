@@ -331,6 +331,8 @@ export interface OrderRecord {
   shipping: CustomerAddress;
   line_items: OrderLineItem[];
   shipping_lines?: OrderShippingLine[];
+  total_weight?: string;
+  formatted_weight?: string;
   notes?: OrderNote[];
   downloads?: OrderDownloadItem[];
   isDevFixture?: boolean;
@@ -518,4 +520,128 @@ export interface ShippingCalculationResult {
     isFree: boolean;
   }>;
 }
+
+export interface SearchSuggestionProduct {
+  id: number;
+  name: string;
+  slug: string;
+  sku: string;
+  price: string;
+  regular_price: string;
+  on_sale: boolean;
+  stock_status: 'instock' | 'outofstock' | 'onbackorder';
+  image: string;
+  category: string;
+}
+
+export interface SearchSuggestionResponse {
+  query: string;
+  totalMatched: number;
+  products: SearchSuggestionProduct[];
+  categories: Array<{
+    id: number;
+    name: string;
+    slug: string;
+    count: number;
+  }>;
+  popularQueries: string[];
+}
+
+export interface PublicAnalyticsConfig {
+  trackingEnabled: boolean;
+  gaMeasurementId: string;
+  googleSiteVerification: string;
+  updatedAt: string;
+}
+
+export type AnalyticsEventType =
+  | 'page_view'
+  | 'search'
+  | 'product_view'
+  | 'add_to_cart'
+  | 'begin_checkout'
+  | 'purchase'
+  | 'whatsapp_click';
+
+export interface AdminAnalyticsSnapshot {
+  generatedAt: string;
+  rangeDays: number;
+  config: PublicAnalyticsConfig;
+  summary: {
+    pageViews: number;
+    uniqueSessions: number;
+    productViews: number;
+    searches: number;
+    zeroResultSearches: number;
+    addToCarts: number;
+    checkoutsStarted: number;
+    purchases: number;
+    trackedRevenueNgn: number;
+    wooOrdersCount: number;
+    wooRevenueNgn: number;
+    averageOrderValueNgn: number;
+    conversionRatePct: number;
+    whatsappClicks: number;
+  };
+  funnel: Array<{
+    stage: string;
+    count: number;
+    pctOfTop: number;
+  }>;
+  dailySeries: Array<{
+    date: string;
+    label: string;
+    pageViews: number;
+    searches: number;
+    addToCarts: number;
+    orders: number;
+    revenueNgn: number;
+  }>;
+  topPages: Array<{
+    path: string;
+    views: number;
+    uniqueSessions: number;
+  }>;
+  topSearches: Array<{
+    query: string;
+    count: number;
+    avgResults: number;
+    zeroResultCount: number;
+  }>;
+  zeroResultQueries: Array<{
+    query: string;
+    count: number;
+    lastSearchedAt: string;
+  }>;
+  topProducts: Array<{
+    productId: number;
+    name: string;
+    slug: string;
+    views: number;
+    addToCarts: number;
+  }>;
+  topReferrers: Array<{
+    source: string;
+    visits: number;
+  }>;
+  deviceBreakdown: {
+    mobile: number;
+    tablet: number;
+    desktop: number;
+  };
+  paymentChannelMix: Array<{
+    method: string;
+    orders: number;
+    revenueNgn: number;
+  }>;
+  seoHealth: {
+    siteUrl: string;
+    sitemapUrlCount: number;
+    robotsConfigured: boolean;
+    openSearchConfigured: boolean;
+    googleVerificationConfigured: boolean;
+    gaConfigured: boolean;
+  };
+}
+
 

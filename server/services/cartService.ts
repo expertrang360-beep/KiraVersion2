@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { assertWooConfiguredInProd, isWooStoreConfigured } from '../config';
+import { assertWooConfiguredInProd, isWooStoreConfigured, resolveWooMediaUrl } from '../config';
 import { createEmptyDevCart, DEV_PRODUCTS, devCartStore } from '../devFixtures';
 import {
   getCachedStoreApiNonce,
@@ -271,7 +271,7 @@ function mapStoreApiCart(raw: StoreApiCartRaw): CartState {
       attribute: decodeHtmlEntities(sanitizePlainText(v.attribute, 80)),
       value: decodeHtmlEntities(sanitizePlainText(v.value, 80)),
     })),
-    image: item.images?.[0]?.src || '',
+    image: resolveWooMediaUrl(item.images?.[0]?.src),
     price: formatMinorUnits(item.prices?.price || '0', minor),
     line_subtotal: formatMinorUnits(item.totals?.line_subtotal || '0', minor),
     line_total: formatMinorUnits(item.totals?.line_total || '0', minor),
@@ -387,8 +387,8 @@ function recalculateDevCart(cart: CartState, cartToken?: string): CartState {
   let totalWeightKg = 0;
   for (const item of cart.items) {
     const itemWeight = (item as unknown as { weight?: number | string }).weight;
-    const w = itemWeight ? Number(itemWeight) : 0.45;
-    totalWeightKg += (isNaN(w) || w <= 0 ? 0.45 : w) * item.quantity;
+    const inferred = itemWeight ? Number(itemWeight) : inferWeightKgFromName(item.name, item.id);
+    totalWeightKg += (isNaN(inferred) || inferred <= 0 ? 0.45 : inferred) * item.quantity;
   }
   if (cart.items.length > 0 && totalWeightKg > 0) {
     cart.items_weight = String(totalWeightKg);
@@ -410,6 +410,23 @@ function recalculateDevCart(cart: CartState, cartToken?: string): CartState {
     total: String(total),
   };
   return cart;
+}
+
+function inferWeightKgFromName(name: string, productId?: number): number {
+  const fromCatalog = productId ? DEV_PRODUCTS.find((p) => p.id === productId)?.weight : undefined;
+  if (fromCatalog) {
+    const n = Number(fromCatalog);
+    if (!isNaN(n) && n > 0) return n;
+  }
+  const kgMatch = name.match(/(\d+(?:\.\d+)?)\s*kg\b/i);
+  if (kgMatch) return Number(kgMatch[1]);
+  const gramMatch = name.match(/(\d+(?:\.\d+)?)\s*(?:gram|grams|g)\b/i);
+  if (gramMatch) return Number(gramMatch[1]) / 1000;
+  const literMatch = name.match(/(\d+(?:\.\d+)?)\s*(?:liter|litre|liters|litres|l)\b/i);
+  if (literMatch) return Number(literMatch[1]);
+  const mlMatch = name.match(/(\d+(?:\.\d+)?)\s*ml\b/i);
+  if (mlMatch) return Number(mlMatch[1]) / 1000;
+  return 0.45;
 }
 
 function getOrCreateDevCart(cartToken?: string): { cart: CartState; cartToken: string } {

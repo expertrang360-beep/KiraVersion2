@@ -4,8 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { getServerConfig } from './server/config';
 import { createApiRouter } from './server/routes/apiRouter';
-import { listCategories } from './server/services/categoryService';
-import { listProducts } from './server/services/productService';
+import { buildOpenSearchXml, buildRobotsTxt, buildSitemapXml } from './server/services/seoService';
 
 async function startServer() {
   const cfg = getServerConfig();
@@ -57,64 +56,20 @@ async function startServer() {
   // SEO: Dynamic robots.txt
   app.get('/robots.txt', (_req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=3600');
-    const baseUrl = cfg.siteUrl || 'https://kirasecretskincare1.com';
-    res.type('text/plain').send(
-      [
-        'User-agent: *',
-        'Allow: /',
-        'Disallow: /api/',
-        'Disallow: /cart',
-        'Disallow: /checkout',
-        'Disallow: /my-account',
-        'Disallow: /wishlist',
-        'Disallow: /login',
-        'Disallow: /register',
-        `Sitemap: ${baseUrl}/sitemap.xml`,
-      ].join('\n')
-    );
+    res.type('text/plain').send(buildRobotsTxt());
+  });
+
+  // SEO: OpenSearch descriptor for browser & search engine site search integration
+  app.get('/opensearch.xml', (_req, res) => {
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.type('application/opensearchdescription+xml').send(buildOpenSearchXml());
   });
 
   // SEO: Dynamic XML Sitemap sourced from WooCommerce catalog
   app.get('/sitemap.xml', async (_req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
-    const baseUrl = cfg.siteUrl || 'https://kirasecretskincare1.com';
-    const staticRoutes = [
-      '/',
-      '/shop',
-      '/about',
-      '/contact',
-      '/faq',
-      '/track-order',
-      '/shipping-delivery',
-      '/returns-refunds',
-      '/privacy-policy',
-      '/terms-and-conditions',
-    ];
-
-    let dynamicRoutes: string[] = [];
-    try {
-      const [cats, prods] = await Promise.all([
-        listCategories(),
-        listProducts({ perPage: 48 }),
-      ]);
-      dynamicRoutes = [
-        ...cats.map((c) => `/product-category/${c.slug}`),
-        ...prods.products.map((p) => `/product/${p.slug}`),
-      ];
-    } catch {
-      // Fallback to static routes if upstream is temporarily unavailable
-    }
-
-    const urls = [...staticRoutes, ...dynamicRoutes]
-      .map(
-        (route) =>
-          `<url><loc>${baseUrl}${route}</loc><changefreq>${route.startsWith('/product/') ? 'daily' : 'weekly'}</changefreq></url>`
-      )
-      .join('');
-
-    res.type('application/xml').send(
-      `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`
-    );
+    const { xml } = await buildSitemapXml();
+    res.type('application/xml').send(xml);
   });
 
   if (!cfg.isProduction) {

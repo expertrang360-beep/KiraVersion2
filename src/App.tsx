@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { CartDrawer } from './components/CartDrawer';
+import { FloatingCurrencySwitcher } from './components/FloatingCurrencySwitcher';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -12,6 +13,7 @@ import { OrderModal } from './components/OrderModal';
 import { ProductQuickViewModal } from './components/ProductQuickViewModal';
 import { WhatsAppConcierge } from './components/WhatsAppConcierge';
 import { StoreProvider, useStore } from './context/StoreContext';
+import { trackAnalyticsEvent } from './lib/analytics';
 import { HomePage } from './pages/HomePage';
 
 const ShopPage = lazy(() =>
@@ -101,6 +103,16 @@ function StorefrontRouter() {
   const cleanPath = pathname.replace(/\/+$/, '') || '/';
   const searchParams = new URLSearchParams(searchString);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      trackAnalyticsEvent({
+        type: 'page_view',
+        path: currentPath || '/',
+      });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [currentPath]);
+
   let pageContent: React.ReactNode;
 
   if (cleanPath === '/') {
@@ -183,6 +195,8 @@ function StorefrontRouter() {
     pageContent = <AdminPanelPage initialTab="shipping" />;
   } else if (cleanPath === '/payment-configuration') {
     pageContent = <AdminPanelPage initialTab="payments" />;
+  } else if (cleanPath === '/analytics-configuration') {
+    pageContent = <AdminPanelPage initialTab="analytics" />;
   } else if (cleanPath === '/admin') {
     pageContent = <AdminPanelPage initialTab="overview" />;
   } else {
@@ -205,7 +219,7 @@ function StorefrontRouter() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFFFFF] dark:bg-[#0B111D] text-[#172337] dark:text-[#F8FAFC]">
+    <div className="min-h-screen flex flex-col overflow-x-clip bg-[#FFFFFF] dark:bg-[#0B111D] text-[#172337] dark:text-[#F8FAFC]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:bg-[#172337] dark:focus:bg-[#F8FAFC] focus:text-[#FFFFFF] dark:focus:text-[#0B111D] focus:text-xs focus:font-medium focus:rounded-md"
@@ -213,7 +227,7 @@ function StorefrontRouter() {
         Skip to main content
       </a>
       <Navbar />
-      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+      <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 focus:outline-none">
         <Suspense fallback={<RouteLoadingFallback />}>{pageContent}</Suspense>
       </main>
       <Footer />
@@ -221,13 +235,14 @@ function StorefrontRouter() {
       <ProductQuickViewModal />
       <OrderModal />
       <OfflineIndicator />
+      <FloatingCurrencySwitcher />
       <WhatsAppConcierge />
 
       {toastMessage && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium px-4 py-3 rounded-md shadow-lg"
+          className="fixed bottom-24 right-5 sm:right-6 z-50 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium px-4 py-3 rounded-md shadow-lg max-w-xs"
         >
           {toastMessage}
         </div>

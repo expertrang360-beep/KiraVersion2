@@ -92,8 +92,16 @@ import {
   verifyAdminTokenFromRequest,
 } from '../services/shippingService';
 import { flushAllAdminCaches, getAdminOverviewSnapshot } from '../services/adminService';
+import {
+  getAdminAnalyticsSnapshot,
+  getPublicAnalyticsConfig,
+  recordAnalyticsEvent,
+  updateAnalyticsConfiguration,
+} from '../services/analyticsService';
+import { buildOpenSearchSuggestions, suggestCatalogSearch } from '../services/searchService';
+import { buildOpenSearchXml, buildRobotsTxt, buildSitemapXml } from '../services/seoService';
 import { processNombaWebhook, processWooCommerceWebhook } from '../services/webhookService';
-import type { IntegrationHealthStatus } from '../../src/types/commerce';
+import type { AnalyticsEventType, IntegrationHealthStatus } from '../../src/types/commerce';
 
 type AuthedRequest = Request & { customerSession?: SessionPayload };
 
@@ -275,6 +283,72 @@ export function createApiRouter(): express.Router {
       res.json(result);
     } catch (err) {
       sendError(res, err);
+    }
+  });
+
+  // --- Search Engine: Instant Suggest & OpenSearch ---
+  router.get('/search/suggest', async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
+      const query = typeof req.query.q === 'string' ? req.query.q : '';
+      const limit = req.query.limit ? Math.min(12, Math.max(1, Number(req.query.limit))) : 6;
+      const suggestions = await suggestCatalogSearch(query, limit);
+      res.json(suggestions);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.get('/search/opensearch', async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'public, max-age=60');
+      const query = typeof req.query.q === 'string' ? req.query.q : '';
+      const payload = await buildOpenSearchSuggestions(query);
+      res.type('application/x-suggestions+json').json(payload);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  // --- Storefront Analytics: Public Config & Event Collector ---
+  router.get('/analytics/config', (_req, res) => {
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    res.json(getPublicAnalyticsConfig());
+  });
+
+  router.post('/analytics/event', (req, res) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const type = sanitizePlainText(String(body.type || ''), 40) as AnalyticsEventType;
+      const result = recordAnalyticsEvent({
+        type,
+        sessionId: typeof body.sessionId === 'string' ? body.sessionId : undefined,
+        path: typeof body.path === 'string' ? body.path : undefined,
+        referrer:
+          typeof body.referrer === 'string'
+            ? body.referrer
+            : typeof req.headers.referer === 'string'
+              ? req.headers.referer
+              : undefined,
+        utmSource: typeof body.utmSource === 'string' ? body.utmSource : undefined,
+        device:
+          body.device === 'mobile' || body.device === 'tablet' || body.device === 'desktop'
+            ? body.device
+            : undefined,
+        userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : undefined,
+        productId: body.productId !== undefined ? Number(body.productId) : undefined,
+        productName: typeof body.productName === 'string' ? body.productName : undefined,
+        productSlug: typeof body.productSlug === 'string' ? body.productSlug : undefined,
+        searchQuery: typeof body.searchQuery === 'string' ? body.searchQuery : undefined,
+        resultsCount: body.resultsCount !== undefined ? Number(body.resultsCount) : undefined,
+        quantity: body.quantity !== undefined ? Number(body.quantity) : undefined,
+        valueNgn: body.valueNgn !== undefined ? Number(body.valueNgn) : undefined,
+        orderId: body.orderId !== undefined ? Number(body.orderId) : undefined,
+        paymentMethod: typeof body.paymentMethod === 'string' ? body.paymentMethod : undefined,
+      });
+      res.status(202).json(result);
+    } catch {
+      res.status(202).json({ accepted: false });
     }
   });
 
@@ -918,6 +992,38 @@ export function createApiRouter(): express.Router {
     }
   });
 
+  router.get('/admin/analytics', async (req, res) => {
+    try {
+      if (!verifyAdminTokenFromRequest(req)) {
+        res.status(401).json({ error: 'Admin verification required.' });
+        return;
+      }
+      const days = req.query.days ? Number(req.query.days) : 7;
+      const snapshot = await getAdminAnalyticsSnapshot(days);
+      res.json(snapshot);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.put('/admin/analytics/config', (req, res) => {
+    try {
+      if (!verifyAdminTokenFromRequest(req)) {
+        res.status(401).json({ error: 'Admin verification required.' });
+        return;
+      }
+      const body = (req.body || {}) as {
+        trackingEnabled?: boolean;
+        gaMeasurementId?: string;
+        googleSiteVerification?: string;
+      };
+      const updated = updateAnalyticsConfiguration(body);
+      res.json(updated);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
   router.post('/checkout', checkoutRateLimit, async (req, res) => {
     try {
       const session = extractSessionFromRequest(req);
@@ -949,6 +1055,15 @@ export function createApiRouter(): express.Router {
       const rawRedirect = (checkoutResult.storeApiPaymentResult as { redirect_url?: unknown } | undefined)
         ?.redirect_url;
       const nombaCheckoutLink = extractAllowedNombaCheckoutUrl(rawRedirect) || undefined;
+
+      recordAnalyticsEvent({
+        type: 'purchase',
+        path: `/checkout/order-received/${checkoutResult.order.id}`,
+        orderId: checkoutResult.order.id,
+        valueNgn: Number(checkoutResult.order.total || 0),
+        paymentMethod: checkoutResult.order.payment_method_title || paymentMethod,
+        userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : undefined,
+      });
 
       res.status(201).json({
         ...checkoutResult,
@@ -1099,9 +1214,14 @@ export function createApiRouter(): express.Router {
 
   router.post('/auth/login', authRateLimit, async (req, res) => {
     try {
-      const { email, password } = req.body as { email?: string; password?: string };
+      const { email, emailOrUsername, username, password } = req.body as {
+        email?: string;
+        emailOrUsername?: string;
+        username?: string;
+        password?: string;
+      };
       const { customer, sessionToken } = await authenticateCustomer({
-        emailOrUsername: email || '',
+        emailOrUsername: emailOrUsername || email || username || '',
         password: password || '',
       });
       setHttpOnlyCookie(res, req, SESSION_COOKIE_NAME, sessionToken);
@@ -1139,8 +1259,8 @@ export function createApiRouter(): express.Router {
 
   router.post('/auth/password-reset', authRateLimit, async (req, res) => {
     try {
-      const { email } = req.body as { email?: string };
-      const result = await requestPasswordReset(email || '');
+      const { email, identifier } = req.body as { email?: string; identifier?: string };
+      const result = await requestPasswordReset(identifier || email || '');
       res.json(result);
     } catch (err) {
       sendError(res, err);
@@ -1149,8 +1269,8 @@ export function createApiRouter(): express.Router {
 
   router.post('/auth/lost-password', authRateLimit, async (req, res) => {
     try {
-      const { email } = req.body as { email?: string };
-      const result = await requestPasswordReset(email || '');
+      const { email, identifier } = req.body as { email?: string; identifier?: string };
+      const result = await requestPasswordReset(identifier || email || '');
       res.json(result);
     } catch (err) {
       sendError(res, err);
@@ -1413,66 +1533,18 @@ export function createApiRouter(): express.Router {
 
   router.get('/seo/robots', (_req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=3600');
-    const cfg = getServerConfig();
-    const baseUrl = cfg.siteUrl || 'https://kirasecretskincare1.com';
-    res.type('text/plain').send(
-      [
-        'User-agent: *',
-        'Allow: /',
-        'Disallow: /api/',
-        'Disallow: /admin',
-        'Disallow: /shipping-configuration',
-        'Disallow: /payment-configuration',
-        'Disallow: /integration-setup',
-        'Disallow: /cart',
-        'Disallow: /checkout',
-        'Disallow: /my-account',
-        'Disallow: /wishlist',
-        'Disallow: /login',
-        'Disallow: /register',
-        `Sitemap: ${baseUrl}/sitemap.xml`,
-      ].join('\n')
-    );
+    res.type('text/plain').send(buildRobotsTxt());
+  });
+
+  router.get('/seo/opensearch', (_req, res) => {
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.type('application/opensearchdescription+xml').send(buildOpenSearchXml());
   });
 
   router.get('/seo/sitemap', async (_req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
-    const cfg = getServerConfig();
-    const baseUrl = cfg.siteUrl || 'https://kirasecretskincare1.com';
-    const staticRoutes = [
-      '/',
-      '/shop',
-      '/about',
-      '/contact',
-      '/faq',
-      '/track-order',
-      '/shipping-delivery',
-      '/returns-refunds',
-      '/privacy-policy',
-      '/terms-and-conditions',
-    ];
-    let dynamicRoutes: string[] = [];
-    try {
-      const [cats, prods] = await Promise.all([
-        listCategories(),
-        listProducts({ perPage: 48 }),
-      ]);
-      dynamicRoutes = [
-        ...cats.map((c) => `/product-category/${c.slug}`),
-        ...prods.products.map((p) => `/product/${p.slug}`),
-      ];
-    } catch {
-      // ignore transient error
-    }
-    const urls = [...staticRoutes, ...dynamicRoutes]
-      .map(
-        (route) =>
-          `<url><loc>${baseUrl}${route}</loc><changefreq>${route.startsWith('/product/') ? 'daily' : 'weekly'}</changefreq></url>`
-      )
-      .join('');
-    res.type('application/xml').send(
-      `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`
-    );
+    const { xml } = await buildSitemapXml();
+    res.type('application/xml').send(xml);
   });
 
   router.use((_req, res) => {

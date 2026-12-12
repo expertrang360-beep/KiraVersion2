@@ -3,6 +3,7 @@ import {
   getServerConfig,
   isDevFixtureMode,
   isWooRestConfigured,
+  resolveWooMediaUrl,
 } from '../config';
 import { devOrdersStore } from '../devFixtures';
 import { fetchWithTimeout, UpstreamApiError, wooRestRequest } from '../httpClient';
@@ -62,6 +63,7 @@ interface WooRawOrder {
     method_title: string;
     total: string;
   }>;
+  meta_data?: Array<{ id?: number; key: string; value: unknown }>;
 }
 
 interface WooRawOrderNote {
@@ -94,9 +96,33 @@ function isOrderPayableStatus(status: string, needsPayment?: boolean): boolean {
   return s === 'pending' || s === 'failed';
 }
 
+function extractOrderWeight(
+  metaData?: Array<{ key: string; value: unknown }>
+): { total_weight?: string; formatted_weight?: string } {
+  if (!Array.isArray(metaData)) return {};
+  const weightKeys = ['_cart_weight', '_order_weight', 'cart_weight', 'order_weight', 'weight'];
+  for (const key of weightKeys) {
+    const entry = metaData.find((m) => String(m.key || '').toLowerCase() === key);
+    if (!entry || entry.value === undefined || entry.value === null) continue;
+    const rawStr = sanitizePlainText(String(entry.value), 40);
+    if (!rawStr) continue;
+    const numeric = Number(rawStr);
+    if (!isNaN(numeric) && numeric > 0) {
+      const formatted =
+        numeric < 1 ? `${Math.round(numeric * 1000)} g` : `${numeric.toFixed(2).replace(/\.?0+$/, '')} kg`;
+      return { total_weight: String(numeric), formatted_weight: formatted };
+    }
+    if (!/^0(?:\.0+)?\s*[a-z]*$/i.test(rawStr) && rawStr.toUpperCase() !== 'N/A') {
+      return { total_weight: rawStr, formatted_weight: rawStr };
+    }
+  }
+  return {};
+}
+
 function mapOrder(raw: WooRawOrder): OrderRecord {
   const subtotalNum = raw.line_items.reduce((sum, li) => sum + Number(li.total || 0), 0);
   const needsPayment = isOrderPayableStatus(raw.status, raw.needs_payment);
+  const orderWeight = extractOrderWeight(raw.meta_data);
   return {
     id: raw.id,
     number: raw.number || String(raw.id),
@@ -127,7 +153,7 @@ function mapOrder(raw: WooRawOrder): OrderRecord {
       sku: li.sku,
       total: li.total,
       price: li.price,
-      image: li.image?.src,
+      image: resolveWooMediaUrl(li.image?.src),
     })),
     shipping_lines: Array.isArray(raw.shipping_lines)
       ? raw.shipping_lines.map((sl) => ({
@@ -137,6 +163,7 @@ function mapOrder(raw: WooRawOrder): OrderRecord {
           total: String(sl.total || '0'),
         }))
       : [],
+    ...orderWeight,
   };
 }
 
@@ -313,7 +340,8 @@ export async function resolveAuthorizedCustomerDownload(
     }
   }
 
-  const upstreamResponse = await fetchWithTimeout(matched.download_url, {
+  const downloadUrl = resolveWooMediaUrl(matched.download_url);
+  const upstreamResponse = await fetchWithTimeout(downloadUrl, {
     method: 'GET',
     headers: { Accept: '*/*' },
   });
