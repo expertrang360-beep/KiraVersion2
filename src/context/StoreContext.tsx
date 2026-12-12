@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { apiRequest, setInMemoryCartToken, setInMemorySessionToken } from '../lib/apiClient';
+import { apiRequest, getInMemorySessionToken, setInMemoryCartToken, setInMemorySessionToken } from '../lib/apiClient';
 import { initAnalyticsConfig, trackAnalyticsEvent } from '../lib/analytics';
 import { cachedApiFetch, getCacheEntry, getCachedProductById, setCacheEntry } from '../lib/clientCache';
 import { DEFAULT_NGN_CURRENCY, formatConvertedMoney } from '../lib/format';
@@ -460,12 +460,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const refreshSession = useCallback(async () => {
     setAuthLoading(true);
     try {
+      const savedToken = typeof window !== 'undefined' ? localStorage.getItem('kira_session_token') : null;
+      if (savedToken && !getInMemorySessionToken()) {
+        setInMemorySessionToken(savedToken);
+      }
       const res = await apiRequest<{ authenticated: boolean; customer: CustomerProfile | null }>(
         '/api/auth/session'
       );
       setCustomer(res.authenticated ? res.customer : null);
       if (res.authenticated) {
         await syncAccountWishlist();
+      } else if (savedToken) {
+        localStorage.removeItem('kira_session_token');
+        setInMemorySessionToken(null);
       }
     } catch {
       setCustomer(null);
@@ -475,6 +482,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [syncAccountWishlist]);
 
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem('kira_session_token');
+      if (saved) {
+        setInMemorySessionToken(saved);
+      }
+    } catch {}
     refreshCart();
     refreshSession();
 
@@ -928,6 +941,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       );
       setInMemorySessionToken(res.sessionToken);
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem('kira_session_token', res.sessionToken);
+        } catch {}
+      }
       setCustomer(res.customer);
       await syncAccountWishlist();
       showToast(`Welcome back, ${res.customer.first_name || res.customer.username}`);
@@ -945,6 +963,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       );
       setInMemorySessionToken(res.sessionToken);
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem('kira_session_token', res.sessionToken);
+        } catch {}
+      }
       setCustomer(res.customer);
       await syncAccountWishlist();
       showToast(`Account created for ${res.customer.first_name}`);
@@ -955,6 +978,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const logoutCustomer = useCallback(async () => {
     await apiRequest('/api/auth/logout', { method: 'POST' }).catch(() => null);
     setInMemorySessionToken(null);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem('kira_session_token');
+      } catch {}
+    }
     setCustomer(null);
     showToast('You have been signed out');
   }, [showToast]);

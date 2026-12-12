@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
+import http from 'http';
 import { getServerConfig } from './server/config';
 import { createApiRouter } from './server/routes/apiRouter';
 import { buildOpenSearchXml, buildRobotsTxt, buildSitemapXml } from './server/services/seoService';
@@ -9,6 +10,7 @@ import { buildOpenSearchXml, buildRobotsTxt, buildSitemapXml } from './server/se
 async function startServer() {
   const cfg = getServerConfig();
   const app = express();
+  const httpServer = http.createServer(app);
 
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
@@ -78,7 +80,7 @@ async function startServer() {
       server: {
         middlewareMode: true,
         allowedHosts: true,
-        hmr: process.env.DISABLE_HMR === 'true' ? false : undefined,
+        hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
       },
       appType: 'spa',
     });
@@ -109,7 +111,7 @@ async function startServer() {
     });
   }
 
-  app.listen(cfg.port, '0.0.0.0', () => {
+  httpServer.listen(cfg.port, '0.0.0.0', () => {
     console.log(`Kira Secret Skincare storefront listening on port ${cfg.port}`);
   });
 }

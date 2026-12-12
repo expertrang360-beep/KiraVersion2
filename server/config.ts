@@ -1,6 +1,26 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 
-const EPHEMERAL_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+function getPersistentSessionSecret(): string {
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  const secretPath = path.resolve(process.cwd(), '.data/kira-session-secret.key');
+  try {
+    if (fs.existsSync(secretPath)) {
+      const saved = fs.readFileSync(secretPath, 'utf8').trim();
+      if (saved) return saved;
+    }
+  } catch {}
+  const generated = crypto.randomBytes(32).toString('hex');
+  try {
+    const dir = path.dirname(secretPath);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(secretPath, generated, 'utf8');
+  } catch {}
+  return generated;
+}
+
+const PERSISTENT_SESSION_SECRET = getPersistentSessionSecret();
 
 export interface AppServerConfig {
   nodeEnv: string;
@@ -49,8 +69,7 @@ function normalizeUrl(raw: string | undefined): string {
 }
 
 function normalizeWooStoreUrl(raw: string | undefined): string {
-  const base = normalizeUrl(raw);
-  if (!base) return '';
+  const base = normalizeUrl(raw) || DEFAULT_WOO_BACKEND_URL;
   const cleaned = base.replace(/\/wp-json(?:\/.*)?$/i, '');
   try {
     const parsed = new URL(cleaned);
@@ -129,7 +148,7 @@ export function getServerConfig(): AppServerConfig {
     isProduction,
     port: Number(process.env.PORT || 3000),
     siteUrl: normalizeUrl(process.env.APP_URL || process.env.SITE_URL) || 'https://kirasecretskincare1.com',
-    sessionSecret: process.env.SESSION_SECRET || EPHEMERAL_SESSION_SECRET,
+    sessionSecret: process.env.SESSION_SECRET || PERSISTENT_SESSION_SECRET,
     woo: {
       storeUrl: normalizeWooStoreUrl(process.env.WOOCOMMERCE_STORE_URL),
       consumerKey: (process.env.WOOCOMMERCE_CONSUMER_KEY || '').trim(),

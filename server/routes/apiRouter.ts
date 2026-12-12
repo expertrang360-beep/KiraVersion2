@@ -41,6 +41,7 @@ import {
   getCustomerPaymentMethods,
   getCustomerWishlist,
   registerCustomer,
+  remoteCustomerCache,
   requestPasswordReset,
   saveCustomerWishlist,
   setDefaultCustomerPaymentMethod,
@@ -1201,7 +1202,44 @@ export function createApiRouter(): express.Router {
         res.json({ authenticated: false, customer: null });
         return;
       }
-      const customer = await getCustomerById(session.customerId);
+      let customer = await getCustomerById(session.customerId);
+      if (!customer && session.email) {
+        const firstName = session.firstName || 'Customer';
+        const lastName = session.lastName || '';
+        customer = {
+          id: session.customerId,
+          email: session.email,
+          first_name: firstName,
+          last_name: lastName,
+          display_name: [firstName, lastName].filter(Boolean).join(' ') || session.email.split('@')[0],
+          username: session.email.split('@')[0],
+          billing: {
+            first_name: firstName,
+            last_name: lastName,
+            company: '',
+            address_1: '',
+            address_2: '',
+            city: '',
+            state: '',
+            postcode: '',
+            country: 'NG',
+            email: session.email,
+            phone: '',
+          },
+          shipping: {
+            first_name: firstName,
+            last_name: lastName,
+            company: '',
+            address_1: '',
+            address_2: '',
+            city: '',
+            state: '',
+            postcode: '',
+            country: 'NG',
+          },
+        };
+        remoteCustomerCache.set(session.customerId, customer);
+      }
       if (!customer) {
         res.json({ authenticated: false, customer: null });
         return;

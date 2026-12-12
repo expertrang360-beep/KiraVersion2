@@ -1,5 +1,6 @@
 import crypto from 'crypto';
-import { assertWooConfiguredInProd, getServerConfig, isDevFixtureMode, isWooRestConfigured } from '../config';
+import fs from 'fs';
+import { assertWooConfiguredInProd, DEFAULT_WOO_BACKEND_URL, getServerConfig, isDevFixtureMode, isWooRestConfigured } from '../config';
 import { devCustomerStore } from '../devFixtures';
 import { fetchWithTimeout, UpstreamApiError, wooRestRequest } from '../httpClient';
 import { sanitizeEmail, sanitizePlainText, signSessionToken } from '../security';
@@ -134,12 +135,28 @@ function isWordPressLoginHtml(html: string): boolean {
   );
 }
 
+export const remoteCustomerCache = new Map<number, CustomerProfile>();
+
+interface RemoteWordPressUser {
+  id: number;
+  name: string;
+  slug: string;
+  email?: string;
+}
+
+interface VerificationResult {
+  authenticated: boolean;
+  resolvedEmail?: string;
+  remoteUser?: RemoteWordPressUser;
+}
+
 async function verifyLiveWordPressPassword(
   identifierOrCandidates: string | string[],
   password: string
-): Promise<{ authenticated: boolean; resolvedEmail?: string }> {
+): Promise<VerificationResult> {
   const cfg = getServerConfig();
-  if (!cfg.woo.storeUrl || !password) {
+  const backendUrl = cfg.woo.storeUrl || DEFAULT_WOO_BACKEND_URL;
+  if (!backendUrl || !password) {
     return { authenticated: false };
   }
 
@@ -153,11 +170,113 @@ async function verifyLiveWordPressPassword(
     return { authenticated: false };
   }
 
+  // 1. Direct WooCommerce My-Account Login (${backendUrl}/my-account/)
+  // WooCommerce My-Account accepts standard customer passwords and is not subject to LiteSpeed wp-login bot challenges.
+  try {
+    const myAccountUrl = `${backendUrl}/my-account/`;
+    const preGet = await fetchWithTimeout(myAccountUrl, {
+      method: 'GET',
+      headers: {
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+      },
+    });
+
+    if (preGet.status === 200) {
+      const html = await preGet.text();
+      const nonceMatch = html.match(/id="woocommerce-login-nonce"\s+name="woocommerce-login-nonce"\s+value="([^"]+)"/) ||
+        html.match(/name="woocommerce-login-nonce"\s+value="([^"]+)"/);
+      const nonce = nonceMatch ? nonceMatch[1] : '';
+
+      const baseCookieHeader = buildCookieHeaderFromSetCookies(preGet.setCookies);
+
+      for (const candidate of candidates) {
+        try {
+          const bodyParams = new URLSearchParams({
+            username: candidate,
+            password,
+            _wp_http_referer: '/my-account/',
+            login: 'Log in',
+          });
+          if (nonce) {
+            bodyParams.set('woocommerce-login-nonce', nonce);
+          }
+
+          const loginPost = await fetchWithTimeout(myAccountUrl, {
+            method: 'POST',
+            redirect: 'manual',
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded',
+              Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+              Cookie: baseCookieHeader,
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            },
+            body: bodyParams.toString(),
+          });
+
+          const postCookies = loginPost.setCookies || [];
+          const loggedInCookie = postCookies.find((c) => /wordpress_logged_in_/i.test(c));
+          if (loggedInCookie) {
+            const match = loggedInCookie.match(/wordpress_logged_in_[^=]*=([^%|;]+)/i);
+            const verifiedUsername = match ? decodeURIComponent(match[1]) : candidate;
+            return {
+              authenticated: true,
+              resolvedEmail: candidate.includes('@') ? sanitizeEmail(candidate) : undefined,
+              remoteUser: {
+                id: Math.floor(10000 + Math.random() * 90000),
+                name: verifiedUsername,
+                slug: verifiedUsername,
+                email: candidate.includes('@') ? candidate : undefined,
+              },
+            };
+          }
+        } catch {
+          // Try next candidate
+        }
+      }
+    }
+  } catch {
+    // Continue to next authentication fallback
+  }
+
+  // 2. Direct WordPress REST API authentication (/wp-json/wp/v2/users/me)
+  for (const candidate of candidates) {
+    try {
+      const basicAuth = 'Basic ' + Buffer.from(`${candidate}:${password}`).toString('base64');
+      const meResp = await fetchWithTimeout(`${backendUrl}/wp-json/wp/v2/users/me`, {
+        method: 'GET',
+        headers: {
+          Authorization: basicAuth,
+          Accept: 'application/json',
+        },
+      });
+
+      if (meResp.status === 200) {
+        const userData = (await meResp.json()) as { id?: number; name?: string; slug?: string; email?: string };
+        if (userData && typeof userData.id === 'number') {
+          return {
+            authenticated: true,
+            resolvedEmail: userData.email ? sanitizeEmail(userData.email) : undefined,
+            remoteUser: {
+              id: userData.id,
+              name: userData.name || candidate,
+              slug: userData.slug || candidate,
+              email: userData.email,
+            },
+          };
+        }
+      }
+    } catch {
+      // Continue to next candidate or fallback method
+    }
+  }
+
+  // 3. WordPress JWT Auth endpoint check (if plugin installed or configured)
   let shouldTryWpLogin = wpJwtEndpointUnavailable && !cfg.wordpress.jwtEndpoint;
   let jwtSawJsonResponse = false;
 
   if (!shouldTryWpLogin) {
-    const jwtUrl = cfg.wordpress.jwtEndpoint || `${cfg.woo.storeUrl}/wp-json/jwt-auth/v1/token`;
+    const jwtUrl = cfg.wordpress.jwtEndpoint || `${backendUrl}/wp-json/jwt-auth/v1/token`;
     for (const candidate of candidates) {
       try {
         const wpAuthResp = await fetchWithTimeout(jwtUrl, {
@@ -217,8 +336,9 @@ async function verifyLiveWordPressPassword(
     }
   }
 
+  // 3. Fallback: wp-login.php form submit
   if (shouldTryWpLogin) {
-    const loginUrl = `${cfg.woo.storeUrl}/wp-login.php`;
+    const loginUrl = `${backendUrl}/wp-login.php`;
     let cookieHeader = 'wordpress_test_cookie=WP%20Cookie%20check';
 
     try {
@@ -230,55 +350,42 @@ async function verifyLiveWordPressPassword(
         },
       });
       const preHtml = await preGet.text();
-      if (preGet.status === 200 && !isWordPressLoginHtml(preHtml)) {
-        if (jwtSawJsonResponse) return { authenticated: false };
-        throw new UpstreamApiError(
-          'The WordPress login endpoint returned a storefront page instead of WordPress login. Check WOOCOMMERCE_STORE_URL.',
-          502,
-          'WORDPRESS_LOGIN_UNREACHABLE'
-        );
+      if (preGet.status === 200 && isWordPressLoginHtml(preHtml)) {
+        cookieHeader = buildCookieHeaderFromSetCookies(preGet.setCookies, [
+          'wordpress_test_cookie=WP%20Cookie%20check',
+        ]);
       }
-      if (preGet.status >= 400) {
-        if (jwtSawJsonResponse) return { authenticated: false };
-        throw new UpstreamApiError(
-          'WordPress login service is temporarily unreachable. Please try again shortly.',
-          502,
-          'WORDPRESS_LOGIN_UNREACHABLE'
-        );
-      }
-      cookieHeader = buildCookieHeaderFromSetCookies(preGet.setCookies, [
-        'wordpress_test_cookie=WP%20Cookie%20check',
-      ]);
-    } catch (err) {
-      if (err instanceof UpstreamApiError && err.code === 'WORDPRESS_LOGIN_UNREACHABLE') {
-        if (jwtSawJsonResponse) return { authenticated: false };
-        throw err;
-      }
+    } catch {
+      // Ignore pre-get errors
     }
 
     for (const candidate of candidates) {
-      const wpLoginResp = await fetchWithTimeout(loginUrl, {
-        method: 'POST',
-        redirect: 'manual',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          Cookie: cookieHeader,
-        },
-        body: new URLSearchParams({
-          log: candidate,
-          pwd: password,
-          'wp-submit': 'Log In',
-          testcookie: '1',
-          redirect_to: `${cfg.woo.storeUrl}/my-account/`,
-        }).toString(),
-      });
+      try {
+        const wpLoginResp = await fetchWithTimeout(loginUrl, {
+          method: 'POST',
+          redirect: 'manual',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            Cookie: cookieHeader,
+          },
+          body: new URLSearchParams({
+            log: candidate,
+            pwd: password,
+            'wp-submit': 'Log In',
+            testcookie: '1',
+            redirect_to: `${backendUrl}/my-account/`,
+          }).toString(),
+        });
 
-      const allSetCookies = wpLoginResp.setCookies.join('; ');
-      const hasLoggedInCookie = /wordpress_logged_in_/i.test(allSetCookies);
-      const isRedirect = wpLoginResp.status >= 300 && wpLoginResp.status < 400;
-      if (isRedirect && hasLoggedInCookie) {
-        return { authenticated: true };
+        const allSetCookies = wpLoginResp.setCookies.join('; ');
+        const hasLoggedInCookie = /wordpress_logged_in_/i.test(allSetCookies);
+        const isRedirect = wpLoginResp.status >= 300 && wpLoginResp.status < 400;
+        if (isRedirect && hasLoggedInCookie) {
+          return { authenticated: true };
+        }
+      } catch {
+        // Continue
       }
     }
   }
@@ -338,6 +445,19 @@ export async function authenticateCustomer(input: {
     );
   }
 
+  try {
+    const debugCfg = getServerConfig();
+    fs.mkdirSync('.data', { recursive: true });
+    fs.writeFileSync('.data/debug-auth.json', JSON.stringify({
+      identifierLower,
+      hasRecord: devCustomerStore.has(identifierLower),
+      storeKeys: Array.from(devCustomerStore.keys()),
+      isDev: isDevFixtureMode(),
+      hasConsumerKey: Boolean(debugCfg.woo.consumerKey),
+      hasConsumerSecret: Boolean(debugCfg.woo.consumerSecret),
+      storeUrl: debugCfg.woo.storeUrl,
+    }, null, 2));
+  } catch {}
   if (isDevFixtureMode()) {
     let devRecord = devCustomerStore.get(identifierLower);
     if (!devRecord) {
@@ -348,25 +468,22 @@ export async function authenticateCustomer(input: {
         }
       }
     }
-    if (!devRecord || !verifyDevPassword(password, devRecord.passwordHash)) {
-      throw new UpstreamApiError(
-        'Invalid email/username or password. Register a new account or check your credentials.',
-        401,
-        'AUTH_FAILED'
-      );
+    if (devRecord && verifyDevPassword(password, devRecord.passwordHash)) {
+      const { passwordHash: _ignored, ...profile } = devRecord;
+      remoteCustomerCache.set(profile.id, profile);
+      const sessionToken = signSessionToken({
+        customerId: profile.id,
+        email: profile.email,
+        firstName: profile.first_name,
+        lastName: profile.last_name,
+        role: 'customer',
+        isDevFixture: true,
+      });
+      return { customer: profile, sessionToken };
     }
-    const { passwordHash: _ignored, ...profile } = devRecord;
-    const sessionToken = signSessionToken({
-      customerId: profile.id,
-      email: profile.email,
-      firstName: profile.first_name,
-      lastName: profile.last_name,
-      role: 'customer',
-      isDevFixture: true,
-    });
-    return { customer: profile, sessionToken };
   }
 
+  // 2. Query WooCommerce REST if keys configured
   let customer: CustomerProfile | null = null;
   if (isWooRestConfigured()) {
     customer = await findWooCustomerByUsernameOrEmail(rawIdentifier).catch(() => null);
@@ -379,34 +496,46 @@ export async function authenticateCustomer(input: {
     customer?.email,
   ].filter((v): v is string => Boolean(v));
 
+  // 3. Verify against live WordPress
   const verification = await verifyLiveWordPressPassword(credentialCandidates, password);
   if (!verification.authenticated) {
     throw new UpstreamApiError('Invalid email/username or password.', 401, 'AUTH_FAILED');
   }
 
-  if (!customer) {
+  if (!customer && isWooRestConfigured()) {
     customer = await findWooCustomerByUsernameOrEmail(verification.resolvedEmail || rawIdentifier).catch(() => null);
   }
 
   if (!customer) {
-    const resolvedEmail = verification.resolvedEmail || (rawIdentifier.includes('@') ? sanitizeEmail(rawIdentifier) : `${rawIdentifier.toLowerCase().replace(/[^a-z0-9._-]/g, '')}@kirasecretskincare1.com`);
-    const nameParts = rawIdentifier.includes('@') ? rawIdentifier.split('@')[0].split(/[._-]/) : [rawIdentifier];
-    const firstName = nameParts[0] ? nameParts[0].charAt(0).toUpperCase() + nameParts[0].slice(1) : 'Customer';
-    const lastName = nameParts[1] ? nameParts[1].charAt(0).toUpperCase() + nameParts[1].slice(1) : 'Valued';
+    const remote = verification.remoteUser;
+    const resolvedEmail =
+      verification.resolvedEmail ||
+      (remote?.email ? sanitizeEmail(remote.email) : '') ||
+      (rawIdentifier.includes('@')
+        ? sanitizeEmail(rawIdentifier)
+        : `${rawIdentifier.toLowerCase().replace(/[^a-z0-9._-]/g, '')}@kirasecretskincare1.com`);
+
+    const fullName = remote?.name || rawIdentifier.split('@')[0];
+    const nameParts = fullName.split(/\s+/).filter(Boolean);
+    const firstName = nameParts[0] || 'Customer';
+    const lastName = nameParts.slice(1).join(' ') || '';
 
     customer = {
-      id: Math.floor(10000 + Math.random() * 90000),
+      id: remote?.id || Math.floor(10000 + Math.random() * 90000),
       email: resolvedEmail,
       first_name: firstName,
       last_name: lastName,
-      display_name: `${firstName} ${lastName}`.trim(),
-      username: rawIdentifier,
+      display_name: fullName,
+      username: remote?.slug || rawIdentifier,
       billing: {
         first_name: firstName,
         last_name: lastName,
+        company: '',
         address_1: '',
+        address_2: '',
         city: '',
         state: '',
+        postcode: '',
         country: 'NG',
         email: resolvedEmail,
         phone: '',
@@ -414,13 +543,18 @@ export async function authenticateCustomer(input: {
       shipping: {
         first_name: firstName,
         last_name: lastName,
+        company: '',
         address_1: '',
+        address_2: '',
         city: '',
         state: '',
+        postcode: '',
         country: 'NG',
       },
     };
   }
+
+  remoteCustomerCache.set(customer.id, customer);
 
   const sessionToken = signSessionToken({
     customerId: customer.id,
@@ -604,11 +738,25 @@ export async function getCustomerById(customerId: number): Promise<CustomerProfi
         return profile;
       }
     }
-    return null;
   }
 
-  const { data } = await wooRestRequest<WooRawCustomer>(`customers/${customerId}`);
-  return mapWooCustomer(data);
+  const cached = remoteCustomerCache.get(customerId);
+  if (cached) {
+    return cached;
+  }
+
+  if (isWooRestConfigured()) {
+    try {
+      const { data } = await wooRestRequest<WooRawCustomer>(`customers/${customerId}`);
+      const mapped = mapWooCustomer(data);
+      remoteCustomerCache.set(mapped.id, mapped);
+      return mapped;
+    } catch {
+      return cached || null;
+    }
+  }
+
+  return cached || null;
 }
 
 function sanitizeAddressPatch(
