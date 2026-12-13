@@ -95,6 +95,8 @@ export interface ProductReview {
   id: number;
   product_id: number;
   product_name?: string;
+  product_slug?: string;
+  product_image?: string;
   reviewer: string;
   reviewer_email?: string;
   review: string;

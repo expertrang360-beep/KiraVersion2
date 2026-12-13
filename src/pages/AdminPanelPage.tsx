@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { AdminAnalyticsTab } from '../components/admin/AdminAnalyticsTab';
 import { AdminPaymentsTab } from '../components/admin/AdminPaymentsTab';
+import { AdminReviewOutreachPanel } from '../components/admin/AdminReviewOutreachPanel';
 import { AdminShippingTab } from '../components/admin/AdminShippingTab';
 import { useStore } from '../context/StoreContext';
 import { apiRequest } from '../lib/apiClient';
@@ -1302,6 +1303,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
           {/* REVIEWS MODERATION TAB */}
           {activeTab === 'reviews' && (
             <div className="space-y-5">
+              <AdminReviewOutreachPanel adminToken={adminToken} onAuthExpired={handleAuthExpired} />
               <div className="flex flex-wrap gap-1.5">
                 {REVIEW_FILTERS.map((f) => (
                   <button

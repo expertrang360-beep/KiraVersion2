@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, CreditCard, MessageCircle, ShieldCheck, Star, Truck } from 'lucide-react';
+import { ArrowRight, CreditCard, MessageCircle, ShieldCheck, Truck } from 'lucide-react';
+import { CommunityReviewsSlider } from '../components/CommunityReviewsSlider';
 import { ProductCard } from '../components/ProductCard';
 import { SmartImage } from '../components/SmartImage';
 import { useStore } from '../context/StoreContext';
 import { apiRequest } from '../lib/apiClient';
 import { cachedApiFetch, getCacheEntry, seedProductCache } from '../lib/clientCache';
-import { formatDateShort } from '../lib/format';
 import { applyPageSeo, buildOrganizationJsonLd } from '../lib/seo';
 import type { Product, ProductReview } from '../types/commerce';
 
@@ -16,7 +16,12 @@ export function HomePage() {
     () => getCacheEntry<{ products: Product[] }>('home:products:bestselling')?.data?.products || []
   );
   const [reviews, setReviews] = useState<ProductReview[]>(
-    () => getCacheEntry<{ reviews: ProductReview[] }>('home:reviews')?.data?.reviews?.slice(0, 3) || []
+    () =>
+      (getCacheEntry<{ reviews: ProductReview[] }>('home:verified-reviews:v2')?.data?.reviews || [])
+        .filter((r) => r.verified)
+  );
+  const [reviewsLoading, setReviewsLoading] = useState(
+    () => !getCacheEntry<{ reviews: ProductReview[] }>('home:verified-reviews:v2')?.data?.reviews
   );
   const [loading, setLoading] = useState(
     () => !getCacheEntry<{ products: Product[] }>('home:products:bestselling')?.data?.products?.length
@@ -98,12 +103,31 @@ export function HomePage() {
   }, [activeTab]);
 
   useEffect(() => {
-    cachedApiFetch<{ reviews: ProductReview[] }>('home:reviews', '/api/reviews', {
-      ttlMs: 1000 * 60 * 10,
-      onUpdate: (res) => setReviews((res.reviews || []).slice(0, 3)),
-    })
-      .then((res) => setReviews((res.reviews || []).slice(0, 3)))
-      .catch(() => null);
+    let cancelled = false;
+    cachedApiFetch<{ reviews: ProductReview[] }>(
+      'home:verified-reviews:v2',
+      '/api/reviews?verified=true',
+      {
+        ttlMs: 1000 * 60 * 10,
+        onUpdate: (res) => {
+          if (!cancelled) {
+            setReviews((res.reviews || []).filter((r) => r.verified));
+          }
+        },
+      }
+    )
+      .then((res) => {
+        if (!cancelled) {
+          setReviews((res.reviews || []).filter((r) => r.verified));
+        }
+      })
+      .catch(() => null)
+      .finally(() => {
+        if (!cancelled) setReviewsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const go = (e: React.MouseEvent, path: string) => {
@@ -441,94 +465,11 @@ export function HomePage() {
       </section>
 
       {/* Verified Customer Feedback */}
-      <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-[#E2E8F0] dark:border-[#25344D]">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-          <div>
-            <p className="text-xs uppercase tracking-[0.16em] font-semibold text-[#2370F4] dark:text-[#60A5FA]">
-              Verified Customer Feedback
-            </p>
-            <h2 className="mt-1 font-display text-3xl font-bold text-[#172337] dark:text-[#F8FAFC]">
-              Reviews from our Nigerian Community
-            </h2>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {(reviews.length > 0
-            ? reviews
-            : [
-                {
-                  id: 101,
-                  reviewer: 'Chioma E. (Lekki, Lagos)',
-                  review:
-                    'My halfcast strong whitening set was delivered to my office in Lekki the very next day. Authentic products, smells divine, and my knuckles and elbows cleared completely in 3 weeks!',
-                  rating: 5,
-                  date_created: '2026-03-01T10:00:00Z',
-                  verified: true,
-                  product_name: 'Halfcast Strong Whitening Big Set',
-                  status: 'approved',
-                },
-                {
-                  id: 102,
-                  reviewer: 'Hauwa B. (Maitama, Abuja)',
-                  review:
-                    'I made a direct transfer to their Access Bank account and received waybill tracking within hours. Arrived safely in Abuja. The glow lotion gives an even golden radiance without bleaching.',
-                  rating: 5,
-                  date_created: '2026-02-25T14:30:00Z',
-                  verified: true,
-                  product_name: 'VeetGold Gluta Hya Glowing Lotion',
-                  status: 'approved',
-                },
-                {
-                  id: 103,
-                  reviewer: 'Blessing O. (Port Harcourt)',
-                  review:
-                    'Best skincare store in Nigeria! Uncomplicated checkout with Nomba card payment, genuine Snow White and Alpha Arbutin organic powders for my pro-mixing. 10/10 recommend!',
-                  rating: 5,
-                  date_created: '2026-02-18T09:15:00Z',
-                  verified: true,
-                  product_name: 'Pure Organic Alpha Arbutin Powder',
-                  status: 'approved',
-                },
-              ]
-          ).map((rev) => (
-            <article
-              key={rev.id}
-              className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg p-6 flex flex-col justify-between gap-4"
-            >
-              <div>
-                <div
-                  className="flex items-center gap-1 text-[#2370F4] dark:text-[#60A5FA]"
-                  aria-label={`${rev.rating} out of 5 stars`}
-                >
-                  {Array.from({ length: 5 }).map((_, idx) => (
-                    <Star
-                      key={idx}
-                      className="w-3.5 h-3.5"
-                      fill={idx < rev.rating ? 'currentColor' : 'none'}
-                    />
-                  ))}
-                </div>
-                <p className="mt-3 text-sm text-[#172337] dark:text-[#F8FAFC] leading-relaxed">
-                  “{rev.review}”
-                </p>
-                {rev.product_name && (
-                  <p className="mt-2 text-xs font-semibold text-[#2370F4] dark:text-[#60A5FA] line-clamp-1">
-                    {rev.product_name}
-                  </p>
-                )}
-              </div>
-              <div className="pt-3 border-t border-[#E2E8F0] dark:border-[#25344D] text-xs text-[#526075] dark:text-[#94A3B8] flex items-center justify-between gap-2">
-                <span className="font-semibold text-[#172337] dark:text-[#F8FAFC]">
-                  {rev.reviewer}
-                  {rev.verified ? ' · Verified Buyer' : ''}
-                </span>
-                <span>{formatDateShort(rev.date_created)}</span>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+      <CommunityReviewsSlider
+        reviews={reviews}
+        loading={reviewsLoading}
+        onNavigate={navigate}
+      />
     </div>
   );
 }

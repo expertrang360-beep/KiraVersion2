@@ -1,7 +1,12 @@
 import { catalogCache } from '../cache';
 import { assertWooConfiguredInProd, isWooRestConfigured, isWooStoreConfigured } from '../config';
 import { DEV_REVIEWS } from '../devFixtures';
-import { UpstreamApiError, wooRestRequest, wooStoreApiRequest } from '../httpClient';
+import {
+  isWooRestAuthOrPermissionError,
+  UpstreamApiError,
+  wooRestRequest,
+  wooStoreApiRequest,
+} from '../httpClient';
 import { sanitizeEmail, sanitizePlainText, stripHtmlToText } from '../security';
 import type { ProductReview } from '../../src/types/commerce';
 
@@ -9,6 +14,11 @@ interface WooRawReview {
   id: number;
   product_id: number;
   product_name?: string;
+  product_permalink?: string;
+  product_image?: {
+    src?: string;
+    thumbnail?: string;
+  };
   reviewer: string;
   review: string;
   rating: number;
@@ -30,11 +40,38 @@ function decodeHtmlEntities(str: string): string {
     .replace(/&ndash;/g, '–');
 }
 
+function extractProductSlugFromPermalink(permalink?: string): string | undefined {
+  if (!permalink) return undefined;
+  try {
+    const parsed = new URL(permalink);
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    const last = segments[segments.length - 1];
+    return last ? sanitizePlainText(last, 160) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function sanitizeSafeImageUrl(rawUrl?: string): string | undefined {
+  if (!rawUrl || typeof rawUrl !== 'string') return undefined;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function mapReview(raw: WooRawReview): ProductReview {
   return {
     id: raw.id,
     product_id: raw.product_id,
     product_name: raw.product_name ? decodeHtmlEntities(sanitizePlainText(raw.product_name, 180)) : undefined,
+    product_slug: extractProductSlugFromPermalink(raw.product_permalink),
+    product_image: sanitizeSafeImageUrl(raw.product_image?.src || raw.product_image?.thumbnail),
     reviewer: decodeHtmlEntities(sanitizePlainText(raw.reviewer, 100)),
     review: decodeHtmlEntities(stripHtmlToText(raw.review)),
     rating: Math.min(5, Math.max(1, Number(raw.rating || 5))),
@@ -48,37 +85,97 @@ type ReviewStatus = 'approved' | 'hold' | 'spam' | 'trash';
 
 const adminReviewStatusOverrides = new Map<number, ReviewStatus>();
 
-export async function listReviews(productId?: number): Promise<ProductReview[]> {
+async function fetchAllRestReviews(productId?: number, status = 'approved'): Promise<ProductReview[]> {
+  const all: ProductReview[] = [];
+  const seen = new Set<number>();
+  let page = 1;
+  let totalPages = 1;
+
+  while (page <= totalPages && page <= 15) {
+    const { data, headers } = await wooRestRequest<WooRawReview[]>('products/reviews', {
+      query: {
+        product: productId,
+        status,
+        per_page: 100,
+        page,
+      },
+    });
+    const headerPages = Number(headers.get('x-wp-totalpages') || 1);
+    if (Number.isFinite(headerPages) && headerPages > 0) {
+      totalPages = headerPages;
+    }
+    for (const raw of data) {
+      if (!seen.has(raw.id)) {
+        seen.add(raw.id);
+        all.push(mapReview(raw));
+      }
+    }
+    if (data.length < 100) break;
+    page += 1;
+  }
+
+  return all;
+}
+
+async function fetchAllStoreApiReviews(productId?: number): Promise<ProductReview[]> {
+  const all: ProductReview[] = [];
+  const seen = new Set<number>();
+  let page = 1;
+  let totalPages = 1;
+
+  while (page <= totalPages && page <= 15) {
+    const { data, headers } = await wooStoreApiRequest<WooRawReview[]>('products/reviews', {
+      query: {
+        product_id: productId,
+        per_page: 100,
+        page,
+      },
+    });
+    const headerPages = Number(headers.get('x-wp-totalpages') || 1);
+    if (Number.isFinite(headerPages) && headerPages > 0) {
+      totalPages = headerPages;
+    }
+    for (const raw of data) {
+      if (!seen.has(raw.id)) {
+        seen.add(raw.id);
+        all.push(mapReview(raw));
+      }
+    }
+    if (data.length < 100) break;
+    page += 1;
+  }
+
+  return all;
+}
+
+export async function listReviews(
+  productId?: number,
+  options: { verifiedOnly?: boolean } = {}
+): Promise<ProductReview[]> {
   assertWooConfiguredInProd();
+  const applyFilters = (items: ProductReview[]) =>
+    items
+      .map((r) => ({ ...r, status: adminReviewStatusOverrides.get(r.id) || r.status }))
+      .filter((r) => r.status === 'approved' && (!options.verifiedOnly || r.verified));
+
   if (!isWooStoreConfigured()) {
     const list = productId
       ? DEV_REVIEWS.filter((r) => r.product_id === productId)
       : DEV_REVIEWS;
-    return list
-      .map((r) => ({ ...r, status: adminReviewStatusOverrides.get(r.id) || r.status }))
-      .filter((r) => r.status === 'approved');
+    return applyFilters(list);
   }
 
   const cacheKey = `reviews:${productId || 'all'}`;
   const cached = catalogCache.get<ProductReview[]>(cacheKey);
   if (cached) {
-    return cached
-      .map((r) => ({ ...r, status: adminReviewStatusOverrides.get(r.id) || r.status }))
-      .filter((r) => r.status === 'approved');
+    return applyFilters(cached);
   }
 
   let reviews: ProductReview[] = [];
   let restSucceeded = false;
   if (isWooRestConfigured()) {
     try {
-      const { data } = await wooRestRequest<WooRawReview[]>('products/reviews', {
-        query: {
-          product: productId,
-          status: 'approved',
-          per_page: 20,
-        },
-      });
-      reviews = data.map(mapReview);
+      reviews = await fetchAllRestReviews(productId, 'approved');
       restSucceeded = true;
     } catch {
       // fall through to Store API public reviews
@@ -87,22 +184,14 @@ export async function listReviews(productId?: number): Promise<ProductReview[]> 
 
   if (!restSucceeded) {
     try {
-      const { data } = await wooStoreApiRequest<WooRawReview[]>('products/reviews', {
-        query: {
-          product_id: productId,
-          per_page: 20,
-        },
-      });
-      reviews = data.map(mapReview);
+      reviews = await fetchAllStoreApiReviews(productId);
     } catch {
       reviews = [];
     }
   }
 
   catalogCache.set(cacheKey, reviews, 1000 * 60 * 10);
-  return reviews
-    .map((r) => ({ ...r, status: adminReviewStatusOverrides.get(r.id) || r.status }))
-    .filter((r) => r.status === 'approved');
+  return applyFilters(reviews);
 }
 
 export async function listAdminReviews(statusFilter?: ReviewStatus | 'all'): Promise<ProductReview[]> {
@@ -114,32 +203,33 @@ export async function listAdminReviews(statusFilter?: ReviewStatus | 'all'): Pro
       ...r,
       status: adminReviewStatusOverrides.get(r.id) || r.status,
     }));
-  } else if (isWooRestConfigured()) {
-    try {
-      const { data } = await wooRestRequest<WooRawReview[]>('products/reviews', {
-        query: {
-          status: statusFilter && statusFilter !== 'all' ? statusFilter : 'any',
-          per_page: 50,
-        },
-      });
-      rawList = data.map(mapReview);
-    } catch {
-      rawList = [];
-    }
   } else {
-    try {
-      const { data } = await wooStoreApiRequest<WooRawReview[]>('products/reviews', {
-        query: { per_page: 40 },
-      });
-      rawList = data.map((r) => {
-        const mapped = mapReview(r);
-        return {
+    let restLoaded = false;
+    if (isWooRestConfigured()) {
+      try {
+        rawList = await fetchAllRestReviews(
+          undefined,
+          statusFilter && statusFilter !== 'all' ? statusFilter : 'any'
+        );
+        restLoaded = true;
+      } catch (err) {
+        if (!isWooRestAuthOrPermissionError(err)) {
+          rawList = [];
+          restLoaded = true;
+        }
+      }
+    }
+
+    if (!restLoaded) {
+      try {
+        const storeReviews = await fetchAllStoreApiReviews();
+        rawList = storeReviews.map((mapped) => ({
           ...mapped,
           status: adminReviewStatusOverrides.get(mapped.id) || mapped.status,
-        };
-      });
-    } catch {
-      rawList = [];
+        }));
+      } catch {
+        rawList = [];
+      }
     }
   }
 

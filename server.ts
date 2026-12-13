@@ -6,6 +6,7 @@ import http from 'http';
 import { getServerConfig } from './server/config';
 import { createApiRouter } from './server/routes/apiRouter';
 import { buildOpenSearchXml, buildRobotsTxt, buildSitemapXml } from './server/services/seoService';
+import { startReviewOutreachScheduler } from './server/services/reviewOutreachService';
 
 async function startServer() {
   const cfg = getServerConfig();
@@ -114,6 +115,7 @@ async function startServer() {
 
   httpServer.listen(cfg.port, '0.0.0.0', () => {
     console.log(`Kira Secret Skincare storefront listening on port ${cfg.port}`);
+    startReviewOutreachScheduler();
   });
 }
 

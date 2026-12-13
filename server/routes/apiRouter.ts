@@ -80,6 +80,12 @@ import {
 import { getCurrencyFeed } from '../services/currencyService';
 import { listAdminReviews, listReviews, moderateAdminReview, submitProductReview } from '../services/reviewService';
 import {
+  getReviewOutreachStatus,
+  rewardVerifiedReviewerWithCoupon,
+  runReviewOutreachAgent,
+  updateReviewOutreachConfig,
+} from '../services/reviewOutreachService';
+import {
   calculateShippingForAddress,
   claimFirstRunAdminPasscode,
   getAdminAuthStatus,
@@ -389,7 +395,9 @@ export function createApiRouter(): express.Router {
   router.get('/reviews', async (req, res) => {
     try {
       const productId = req.query.productId ? Number(req.query.productId) : undefined;
-      const reviews = await listReviews(productId);
+      const verifiedOnly =
+        req.query.verified === 'true' || req.query.verified === '1';
+      const reviews = await listReviews(productId, { verifiedOnly });
       res.json({ reviews });
     } catch (err) {
       sendError(res, err);
@@ -412,9 +420,27 @@ export function createApiRouter(): express.Router {
         review: review || '',
         rating: Number(rating || 5),
       });
+      const issuedCoupon = await rewardVerifiedReviewerWithCoupon({
+        reviewerEmail: reviewerEmail || '',
+        reviewerName: created.reviewer,
+        productId: created.product_id,
+        reviewId: created.id,
+        verified: created.verified,
+      }).catch(() => null);
       res.status(201).json({
         review: created,
-        message: 'Thank you. Your review has been submitted for moderation.',
+        ...(issuedCoupon
+          ? {
+              coupon: {
+                code: issuedCoupon.code,
+                discountPercent: issuedCoupon.discountPercent,
+                expiresAt: issuedCoupon.expiresAt,
+              },
+            }
+          : {}),
+        message: issuedCoupon
+          ? `Thank you. Your review has been submitted and your ${issuedCoupon.discountPercent}% reward coupon (${issuedCoupon.code}) is ready.`
+          : 'Thank you. Your review has been submitted for moderation.',
       });
     } catch (err) {
       sendError(res, err);
@@ -976,6 +1002,47 @@ export function createApiRouter(): express.Router {
       const { status } = (req.body || {}) as { status?: 'approved' | 'hold' | 'spam' | 'trash' };
       const updated = await moderateAdminReview(reviewId, status || 'approved');
       res.json({ review: updated });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.get('/admin/reviews/outreach', async (req, res) => {
+    try {
+      if (!verifyAdminTokenFromRequest(req)) {
+        res.status(401).json({ error: 'Admin verification required.' });
+        return;
+      }
+      const forceRefresh = req.query.refresh === 'true' || req.query.refresh === '1';
+      const status = await getReviewOutreachStatus(forceRefresh);
+      res.json(status);
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.post('/admin/reviews/outreach/run', async (req, res) => {
+    try {
+      if (!verifyAdminTokenFromRequest(req)) {
+        res.status(401).json({ error: 'Admin verification required.' });
+        return;
+      }
+      const summary = await runReviewOutreachAgent('manual');
+      const status = await getReviewOutreachStatus(false);
+      res.json({ summary, status });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.put('/admin/reviews/outreach/config', (req, res) => {
+    try {
+      if (!verifyAdminTokenFromRequest(req)) {
+        res.status(401).json({ error: 'Admin verification required.' });
+        return;
+      }
+      const config = updateReviewOutreachConfig(req.body || {});
+      res.json({ config });
     } catch (err) {
       sendError(res, err);
     }

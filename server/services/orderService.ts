@@ -26,7 +26,7 @@ import { getConfiguredPaymentMethod, initiateNombaPayment, inspectPaymentGateway
 
 const storefrontOrderLedger = new Map<number, OrderRecord>();
 
-interface WooRawOrder {
+export interface WooRawOrder {
   id: number;
   number: string;
   order_key?: string;
