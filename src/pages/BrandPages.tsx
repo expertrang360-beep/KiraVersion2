@@ -241,8 +241,8 @@ const FAQ_ITEMS = [
     a: 'Yes. Simply click My Account or Track Order at the top of the page. Sign in with your registered email to inspect order fulfillment stages, waybill notes, billing addresses, and payment receipts.',
   },
   {
-    q: 'Can I browse prices in USD, GBP, EUR, or other diaspora currencies?',
-    a: 'Yes. Use the currency selector in the navigation bar or footer to convert all prices into USD, GBP, EUR, CAD, GHS, or XAF. Nomba card and bank settlement remains in Nigerian Naira (NGN) at checkout.',
+    q: 'Can I browse and pay in USD, NGN, GBP, EUR, or other diaspora currencies?',
+    a: 'Yes. Use the currency selector in the navigation bar, footer, or checkout summary to switch between NGN, USD, GBP, EUR, CAD, GHS, or XAF. Your order total, WooCommerce order record, and email confirmation settle in your chosen currency.',
   },
   {
     q: 'How can I get personalized skincare consultation for my skin tone?',
@@ -381,8 +381,8 @@ export function PolicyPage({
       path: '/terms-and-conditions',
       sections: [
         {
-          heading: 'Storefront Pricing & Multi-Currency Estimates',
-          body: 'All product prices, taxes, coupon eligibility, and inventory levels are governed by our WooCommerce store catalog in NGN. Multi-currency displays convert live from NGN for convenience and settle in NGN at Nomba checkout.',
+          heading: 'Storefront Pricing & Multi-Currency Settlement',
+          body: 'Product catalog pricing is maintained in NGN and converted using live exchange rates into your chosen currency (NGN, USD, GBP, EUR, CAD, GHS, or XAF). At checkout, your order and confirmation email settle directly in your selected currency.',
         },
         {
           heading: 'Order Acceptance & Payment Verification',

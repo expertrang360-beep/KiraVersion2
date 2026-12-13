@@ -2,6 +2,7 @@ import { catalogCache } from '../cache';
 import { getServerConfig, isNombaConfigured, isWooRestConfigured, isWooStoreConfigured } from '../config';
 import type { OrderRecord, Product, ProductReview } from '../../src/types/commerce';
 import { listCategories } from './categoryService';
+import { convertCurrencyToNgn } from './currencyService';
 import { listAdminOrders } from './orderService';
 import { getAdminPaymentConfiguration } from './paymentService';
 import { listProducts } from './productService';
@@ -72,9 +73,12 @@ export async function getAdminOverviewSnapshot(): Promise<AdminOverviewSnapshot>
   const completedOrders = orders.filter(
     (o) => o.status === 'processing' || o.status === 'completed'
   ).length;
-  const grossOrderVolumeNgn = orders
-    .filter((o) => o.status !== 'cancelled' && o.status !== 'refunded')
-    .reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+  const orderTotalsNgn = await Promise.all(
+    orders
+      .filter((o) => o.status !== 'cancelled' && o.status !== 'refunded')
+      .map((o) => convertCurrencyToNgn(Number(o.total) || 0, o.currency))
+  );
+  const grossOrderVolumeNgn = orderTotalsNgn.reduce((sum, val) => sum + val, 0);
 
   const products = productsRes.products;
   const inStockProducts = products.filter((p) => p.stock_status === 'instock').length;

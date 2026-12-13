@@ -8,7 +8,7 @@ import {
   isWooRestConfigured,
   isWooStoreConfigured,
 } from '../config';
-import { UpstreamApiError, wooRestRequest, wooStoreApiRequest } from '../httpClient';
+import { isWooRestAuthOrPermissionError, UpstreamApiError, wooRestRequest, wooStoreApiRequest } from '../httpClient';
 import { sanitizePlainText } from '../security';
 import type {
   ShippingCalculationResult,
@@ -1141,13 +1141,48 @@ export async function inspectWooCommerceShippingSetup(): Promise<WooFlexibleShip
     };
   }
 
-  const [systemStatusRes, classesRes, zonesRes] = await Promise.all([
-    wooRestRequest<WooSystemStatusRaw>('system_status').catch(() => null),
-    wooRestRequest<WooShippingClassRaw[]>('products/shipping_classes?per_page=100').catch(() => ({
-      data: [] as WooShippingClassRaw[],
-    })),
-    wooRestRequest<WooRestZoneRaw[]>('shipping/zones'),
-  ]);
+  let systemStatusRes: { data: WooSystemStatusRaw } | null = null;
+  let classesRes: { data: WooShippingClassRaw[] } = { data: [] };
+  let zonesRes: { data: WooRestZoneRaw[] };
+  try {
+    const results = await Promise.all([
+      wooRestRequest<WooSystemStatusRaw>('system_status').catch(() => null),
+      wooRestRequest<WooShippingClassRaw[]>('products/shipping_classes?per_page=100').catch(() => ({
+        data: [] as WooShippingClassRaw[],
+      })),
+      wooRestRequest<WooRestZoneRaw[]>('shipping/zones'),
+    ]);
+    systemStatusRes = results[0];
+    classesRes = results[1];
+    zonesRes = results[2];
+  } catch (err) {
+    if (isWooRestAuthOrPermissionError(err)) {
+      return {
+        pluginDetected: true,
+        pluginName: 'Flexible Shipping (Store API active)',
+        weightUnit: 'kg',
+        dimensionUnit: 'cm',
+        shippingClasses: [],
+        zones: activeShippingConfig.zones.map((z, idx) => ({
+          id: idx + 1,
+          name: z.name,
+          locations: [
+            ...z.countries.map((code) => ({ code, type: 'country' })),
+            ...z.states.map((code) => ({ code, type: 'state' })),
+          ],
+          methods: z.methods.map((m, mIdx) => ({
+            id: mIdx + 1,
+            instance_id: mIdx + 1,
+            title: m.name,
+            method_id: m.id.split(':')[0] || m.id,
+            enabled: m.enabled,
+            hasRules: m.id.includes('flexible_shipping'),
+          })),
+        })),
+      };
+    }
+    throw err;
+  }
 
   const orderedZones = [...(zonesRes.data || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const zones: WooFlexibleShippingSetup['zones'] = [];

@@ -9,6 +9,7 @@ import type {
 } from '../../src/types/commerce';
 import { getServerConfig } from '../config';
 import { sanitizePlainText } from '../security';
+import { convertCurrencyToNgn } from './currencyService';
 import { listAdminOrders } from './orderService';
 import { buildSitemapXml, resolveSeoBaseUrl } from './seoService';
 
@@ -461,30 +462,39 @@ export async function getAdminAnalyticsSnapshot(rawDays = 7): Promise<AdminAnaly
   );
 
   const wooOrdersCount = validOrders.length;
-  const wooRevenueNgn = validOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+  const validTotalsNgn = await Promise.all(
+    validOrders.map((o) => convertCurrencyToNgn(Number(o.total) || 0, o.currency))
+  );
+  const wooRevenueNgn = validTotalsNgn.reduce((sum, v) => sum + v, 0);
   const effectiveOrdersCount = Math.max(purchases, wooOrdersCount);
   const effectiveRevenueNgn = Math.max(trackedRevenueNgn, wooRevenueNgn);
   const averageOrderValueNgn =
     effectiveOrdersCount > 0 ? Math.round(effectiveRevenueNgn / effectiveOrdersCount) : 0;
 
   // Populate daily order metrics from real orders when tracked purchase events weren't fired (e.g. direct/API orders)
-  for (const ord of validOrders) {
+  validOrders.forEach((ord, idx) => {
     const isoDay = new Date(ord.date_created).toISOString().slice(0, 10);
     const bucket = dayBuckets.get(isoDay);
     if (bucket && bucket.orders === 0) {
       bucket.orders += 1;
-      bucket.revenueNgn += Number(ord.total) || 0;
+      bucket.revenueNgn += validTotalsNgn[idx] || 0;
     }
-  }
+  });
 
   const paymentMixMap = new Map<string, { orders: number; revenueNgn: number }>();
-  for (const ord of ordersRes.orders.filter((o) => o.status !== 'cancelled' && o.status !== 'refunded')) {
+  const mixOrders = ordersRes.orders.filter(
+    (o) => o.status !== 'cancelled' && o.status !== 'refunded'
+  );
+  const mixTotalsNgn = await Promise.all(
+    mixOrders.map((o) => convertCurrencyToNgn(Number(o.total) || 0, o.currency))
+  );
+  mixOrders.forEach((ord, idx) => {
     const label = ord.payment_method_title || ord.payment_method || 'Other';
     const prev = paymentMixMap.get(label) || { orders: 0, revenueNgn: 0 };
     prev.orders += 1;
-    prev.revenueNgn += Number(ord.total) || 0;
+    prev.revenueNgn += mixTotalsNgn[idx] || 0;
     paymentMixMap.set(label, prev);
-  }
+  });
 
   const topFunnelAnchor = Math.max(1, pageViews, productViews, addToCarts, effectiveOrdersCount);
   const funnel = [

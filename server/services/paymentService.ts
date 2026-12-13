@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { catalogCache } from '../cache';
-import { getServerConfig, isNombaConfigured, isWooRestConfigured } from '../config';
-import { fetchWithTimeout, UpstreamApiError, wooRestRequest } from '../httpClient';
+import { getServerConfig, isNombaConfigured, isWooRestConfigured, isWooStoreConfigured } from '../config';
+import { fetchWithTimeout, UpstreamApiError, wooRestRequest, wooStoreApiRequest } from '../httpClient';
 import { hasProcessedIdempotencyKey, markIdempotencyKey, sanitizePlainText } from '../security';
 import type {
   BankAccountDetail,
@@ -38,7 +38,7 @@ const DEFAULT_PAYMENT_CONFIG: PaymentConfiguration = {
       enabled: true,
       isDefault: true,
       sortOrder: 1,
-      supportedCurrencies: ['NGN'],
+      supportedCurrencies: ['NGN', 'USD', 'GBP', 'EUR'],
     },
     {
       id: 'bacs',
@@ -51,7 +51,7 @@ const DEFAULT_PAYMENT_CONFIG: PaymentConfiguration = {
       enabled: true,
       isDefault: false,
       sortOrder: 2,
-      supportedCurrencies: ['NGN', 'USD', 'GBP', 'EUR'],
+      supportedCurrencies: ['NGN', 'USD', 'GBP', 'EUR', 'CAD', 'GHS', 'XAF'],
       bankAccounts: [
         {
           id: 'acct-access-ngn',
@@ -403,8 +403,17 @@ function parseWooBacsDetails(g: WooGatewayRaw): {
   };
 }
 
-function mapAdminMethodToGateway(method: PaymentMethodConfig, nombaReady: boolean): PaymentGatewayInfo {
+function mapAdminMethodToGateway(
+  method: PaymentMethodConfig,
+  nombaReady: boolean,
+  storePaymentMethods: string[] = []
+): PaymentGatewayInfo {
   const isNomba = method.type === 'online-gateway' || method.id.toLowerCase().includes('nomba');
+  const idLower = method.id.toLowerCase();
+  const inStoreApi =
+    storePaymentMethods.includes(idLower) ||
+    (idLower === 'bank_transfer' && storePaymentMethods.includes('bacs'));
+
   return {
     id: method.id,
     type: method.type,
@@ -413,14 +422,14 @@ function mapAdminMethodToGateway(method: PaymentMethodConfig, nombaReady: boolea
     instructions: method.instructions,
     enabled: method.enabled,
     isDefault: Boolean(method.isDefault),
-    supportsStoreApi: false,
+    supportsStoreApi: inStoreApi,
     requiresServerBridge: isNomba,
-    configured: isNomba ? nombaReady || isWooRestConfigured() : true,
+    configured: isNomba ? nombaReady || inStoreApi || isWooRestConfigured() : true,
     supportedCurrencies: method.supportedCurrencies,
     bankAccounts: method.bankAccounts,
     remittanceDetails: method.remittanceDetails,
     configurationNotes:
-      isNomba && !nombaReady && !isWooRestConfigured()
+      isNomba && !nombaReady && !inStoreApi && !isWooRestConfigured()
         ? 'Nomba API keys await server configuration. Choose Direct Bank Transfer if paying manually.'
         : undefined,
   };
@@ -434,83 +443,142 @@ export async function inspectPaymentGateways(): Promise<PaymentGatewayInfo[]> {
     (a, b) => a.sortOrder - b.sortOrder
   );
 
-  if (!isWooRestConfigured(cfg)) {
-    return configuredMethods
-      .filter((m) => m.enabled)
-      .map((m) => mapAdminMethodToGateway(m, nombaReady));
-  }
-
   const cached = catalogCache.get<PaymentGatewayInfo[]>('payment:gateways');
   if (cached && !hasCustomAdminPaymentConfig) return cached;
 
-  const { data } = await wooRestRequest<WooGatewayRaw[]>('payment_gateways');
-  const wooEnabled = data.filter((g) => g.enabled);
+  if (isWooRestConfigured(cfg)) {
+    try {
+      const { data } = await wooRestRequest<WooGatewayRaw[]>('payment_gateways');
+      const wooEnabled = data.filter((g) => g.enabled);
 
-  const byId = new Map<string, PaymentGatewayInfo>();
+      const byId = new Map<string, PaymentGatewayInfo>();
 
-  // Map live WooCommerce gateways first so store bank details & Nomba stay authentic
-  for (const g of wooEnabled) {
-    const key = g.id.toLowerCase();
-    const adminOverride = hasCustomAdminPaymentConfig
-      ? configuredMethods.find(
-          (m) => m.id.toLowerCase() === key || (key === 'bacs' && m.id.toLowerCase() === 'bank_transfer')
-        )
-      : undefined;
+      // Map live WooCommerce gateways first so store bank details & Nomba stay authentic
+      for (const g of wooEnabled) {
+        const key = g.id.toLowerCase();
+        const adminOverride = hasCustomAdminPaymentConfig
+          ? configuredMethods.find(
+              (m) => m.id.toLowerCase() === key || (key === 'bacs' && m.id.toLowerCase() === 'bank_transfer')
+            )
+          : undefined;
 
-    if (adminOverride) {
-      if (!adminOverride.enabled) continue;
-      byId.set(key, {
-        ...mapAdminMethodToGateway(adminOverride, nombaReady),
-        id: g.id,
+        if (adminOverride) {
+          if (!adminOverride.enabled) continue;
+          byId.set(key, {
+            ...mapAdminMethodToGateway(adminOverride, nombaReady),
+            id: g.id,
+          });
+          continue;
+        }
+
+        const isNomba = key.includes('nomba');
+        const isBacs = key === 'bacs' || key.includes('bank');
+        const supportsBlocks = Boolean(g.method_supports?.includes('woocommerce_blocks'));
+        const bacsParsed = isBacs ? parseWooBacsDetails(g) : null;
+        const rawDesc = stripHtmlTags(g.description || '');
+        const rawInstr = stripHtmlTags(g.settings?.instructions?.value || '');
+
+        byId.set(key, {
+          id: g.id,
+          type: isNomba ? 'online-gateway' : isBacs ? 'bank_transfer' : 'custom',
+          title: decodeEntities(sanitizePlainText(g.title, 160)),
+          description: bacsParsed?.description || rawDesc,
+          instructions: bacsParsed?.instructions || rawInstr || rawDesc,
+          enabled: g.enabled,
+          isDefault: isNomba,
+          supportsStoreApi: supportsBlocks,
+          requiresServerBridge: isNomba,
+          configured: isNomba ? nombaReady || isWooRestConfigured(cfg) || supportsBlocks : true,
+          supportedCurrencies: isNomba
+            ? ['NGN', 'USD', 'GBP', 'EUR']
+            : ['NGN', 'USD', 'GBP', 'EUR', 'CAD', 'GHS', 'XAF'],
+          ...(bacsParsed?.bankAccounts.length ? { bankAccounts: bacsParsed.bankAccounts } : {}),
+          ...(bacsParsed?.remittanceDetails ? { remittanceDetails: bacsParsed.remittanceDetails } : {}),
+        });
+      }
+
+      // Include any additional admin-only custom methods when explicitly customized
+      if (hasCustomAdminPaymentConfig) {
+        for (const m of configuredMethods) {
+          const key = m.id.toLowerCase();
+          if (!m.enabled) continue;
+          if (key === 'bank_transfer' && byId.has('bacs')) continue;
+          if (!byId.has(key)) {
+            byId.set(key, mapAdminMethodToGateway(m, nombaReady));
+          }
+        }
+      }
+
+      const mapped = Array.from(byId.values()).sort((a, b) => {
+        if (a.isDefault && !b.isDefault) return -1;
+        if (!a.isDefault && b.isDefault) return 1;
+        if (a.id === 'nomba') return -1;
+        if (b.id === 'nomba') return 1;
+        return 0;
       });
+      catalogCache.set('payment:gateways', mapped, 1000 * 60 * 5);
+      return mapped;
+    } catch {
+      // Fall back to Store API payment_methods + configured storefront gateways when REST lacks permissions
+    }
+  }
+
+  let storePaymentMethods: string[] = [];
+  if (isWooStoreConfigured(cfg)) {
+    try {
+      const storeCart = await wooStoreApiRequest<{ payment_methods?: string[] }>('cart', {
+        timeoutMs: 6500,
+      });
+      if (Array.isArray(storeCart.data?.payment_methods)) {
+        storePaymentMethods = storeCart.data.payment_methods
+          .map((m) => String(m || '').trim().toLowerCase())
+          .filter(Boolean);
+      }
+    } catch {
+      // Keep default configured methods if Store API cart probe times out
+    }
+  }
+
+  const fallbackById = new Map<string, PaymentGatewayInfo>();
+  for (const m of configuredMethods) {
+    if (!m.enabled) continue;
+    const key = m.id.toLowerCase();
+    fallbackById.set(key, mapAdminMethodToGateway(m, nombaReady, storePaymentMethods));
+  }
+
+  for (const storeId of storePaymentMethods) {
+    const normalized = storeId === 'bank_transfer' ? 'bacs' : storeId;
+    if (fallbackById.has(normalized) || (normalized === 'bacs' && fallbackById.has('bank_transfer'))) {
       continue;
     }
-
-    const isNomba = key.includes('nomba');
-    const isBacs = key === 'bacs' || key.includes('bank');
-    const supportsBlocks = Boolean(g.method_supports?.includes('woocommerce_blocks'));
-    const bacsParsed = isBacs ? parseWooBacsDetails(g) : null;
-    const rawDesc = stripHtmlTags(g.description || '');
-    const rawInstr = stripHtmlTags(g.settings?.instructions?.value || '');
-
-    byId.set(key, {
-      id: g.id,
+    const isNomba = normalized.includes('nomba');
+    const isBacs = normalized === 'bacs' || normalized.includes('bank');
+    fallbackById.set(normalized, {
+      id: storeId,
       type: isNomba ? 'online-gateway' : isBacs ? 'bank_transfer' : 'custom',
-      title: decodeEntities(sanitizePlainText(g.title, 160)),
-      description: bacsParsed?.description || rawDesc,
-      instructions: bacsParsed?.instructions || rawInstr || rawDesc,
-      enabled: g.enabled,
+      title: isNomba ? 'Nomba Checkout' : isBacs ? 'Direct Bank Transfer' : storeId.toUpperCase(),
+      description: '',
+      instructions: '',
+      enabled: true,
       isDefault: isNomba,
-      supportsStoreApi: supportsBlocks,
+      supportsStoreApi: true,
       requiresServerBridge: isNomba,
-      configured: isNomba ? nombaReady || isWooRestConfigured(cfg) || supportsBlocks : true,
-      supportedCurrencies: isNomba ? ['NGN'] : ['NGN', 'USD', 'GBP', 'EUR'],
-      ...(bacsParsed?.bankAccounts.length ? { bankAccounts: bacsParsed.bankAccounts } : {}),
-      ...(bacsParsed?.remittanceDetails ? { remittanceDetails: bacsParsed.remittanceDetails } : {}),
+      configured: true,
+      supportedCurrencies: isNomba
+        ? ['NGN', 'USD', 'GBP', 'EUR']
+        : ['NGN', 'USD', 'GBP', 'EUR', 'CAD', 'GHS', 'XAF'],
     });
   }
 
-  // Include any additional admin-only custom methods when explicitly customized
-  if (hasCustomAdminPaymentConfig) {
-    for (const m of configuredMethods) {
-      const key = m.id.toLowerCase();
-      if (!m.enabled) continue;
-      if (key === 'bank_transfer' && byId.has('bacs')) continue;
-      if (!byId.has(key)) {
-        byId.set(key, mapAdminMethodToGateway(m, nombaReady));
-      }
-    }
-  }
-
-  const mapped = Array.from(byId.values()).sort((a, b) => {
+  const fallbackList = Array.from(fallbackById.values()).sort((a, b) => {
     if (a.isDefault && !b.isDefault) return -1;
     if (!a.isDefault && b.isDefault) return 1;
     if (a.id === 'nomba') return -1;
     if (b.id === 'nomba') return 1;
     return 0;
   });
-  catalogCache.set('payment:gateways', mapped, 1000 * 60 * 5);
-  return mapped;
+  catalogCache.set('payment:gateways', fallbackList, 1000 * 60 * 2);
+  return fallbackList;
 }
 
 export async function inspectPaymentTokenCapabilities(): Promise<{
@@ -550,10 +618,16 @@ export async function inspectPaymentTokenCapabilities(): Promise<{
       supportedGateways,
     };
   } catch {
+    const publicGateways = await inspectPaymentGateways().catch(() => []);
     return {
       supported: false,
-      reason: 'Unable to verify gateway tokenization capabilities right now.',
-      supportedGateways: [],
+      reason:
+        'None of the currently enabled WooCommerce payment gateways support saved card tokenization. You can pay securely at checkout using Nomba Checkout or Direct Bank Transfer.',
+      supportedGateways: publicGateways.map((g) => ({
+        id: g.id,
+        title: g.title,
+        supportsTokenization: false,
+      })),
     };
   }
 }
@@ -785,6 +859,8 @@ export async function initiateNombaPayment(input: {
   const orderReference = `KIRA-${input.orderId}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
   const accessToken = await getNombaAccessToken();
 
+  const normalizedCurrency = (currency || 'NGN').toUpperCase();
+
   const resp = await fetchWithTimeout(`${cfg.nomba.apiBaseUrl}/v1/checkout/order`, {
     method: 'POST',
     headers: {
@@ -799,14 +875,25 @@ export async function initiateNombaPayment(input: {
         callbackUrl: input.callbackUrl,
         customerEmail: input.customerEmail,
         amount: amount.toFixed(2),
-        currency,
+        currency: normalizedCurrency,
       },
       tokenizeCard: false,
     }),
   });
 
   if (!resp.ok) {
-    throw new UpstreamApiError('Nomba payment initiation failed.', 502, 'NOMBA_INITIATE_FAILED');
+    let detail = '';
+    try {
+      const errBody = (await resp.json()) as { description?: string; message?: string };
+      detail = errBody?.description || errBody?.message || '';
+    } catch {
+      // ignore non-JSON upstream body
+    }
+    throw new UpstreamApiError(
+      detail ? `Nomba payment initiation failed: ${detail}` : 'Nomba payment initiation failed.',
+      502,
+      'NOMBA_INITIATE_FAILED'
+    );
   }
 
   const data = (await resp.json()) as {
@@ -896,7 +983,7 @@ export async function verifyAndSettleNombaTransaction(input: {
   const tx = payload?.data?.transactionDetails;
   const paidAmount = Number(tx?.amount || 0);
   const expectedAmount = Number(order.total || 0);
-  const txCurrency = (tx?.currency || 'NGN').toUpperCase();
+  const txCurrency = (tx?.currency || order.currency || 'NGN').toUpperCase();
   const orderCurrency = (order.currency || 'NGN').toUpperCase();
   const isSuccess = tx?.statusCode === '00' || tx?.statusCode?.toLowerCase() === 'success';
 

@@ -37,7 +37,7 @@ interface StoreApiRawShippingRate {
   meta_data?: Array<{ key?: string; value?: unknown }>;
 }
 
-interface StoreApiCartRaw {
+export interface StoreApiCartRaw {
   items: Array<{
     key: string;
     id: number;
@@ -202,7 +202,7 @@ function extractFreeShippingNotice(extensions?: Record<string, unknown>): string
   return decodeHtmlEntities(sanitizePlainText(raw.replace(/<[^>]+>/g, ' '), 240)) || undefined;
 }
 
-function mapStoreApiCart(raw: StoreApiCartRaw): CartState {
+export function mapStoreApiCart(raw: StoreApiCartRaw): CartState {
   const minor = Number(raw.totals?.currency_minor_unit ?? 2);
   const currencyCode = raw.totals?.currency_code || 'NGN';
   const currencySymbol = raw.totals?.currency_symbol || '₦';

@@ -4,7 +4,12 @@ import { useStore } from '../context/StoreContext';
 import { apiRequest } from '../lib/apiClient';
 import { cachedApiFetch } from '../lib/clientCache';
 import { formatMoney, formatOrderStatus } from '../lib/format';
-import type { OrderRecord, PaymentGatewayInfo, ShippingDestination } from '../types/commerce';
+import type {
+  CurrencyCode,
+  OrderRecord,
+  PaymentGatewayInfo,
+  ShippingDestination,
+} from '../types/commerce';
 import {
   BankTransferDetailsCard,
   matchGatewayForMethod,
@@ -62,6 +67,8 @@ export function OrderModal() {
     navigate,
     showToast,
     currency,
+    currencies,
+    setCurrencyCode,
     formatPrice,
   } = useStore();
 
@@ -251,6 +258,7 @@ export function OrderModal() {
           customerNote,
           paymentMethod: selectedGateway,
           selectedShippingRateId: cart.selected_shipping_rate || undefined,
+          currency: currency.code,
         },
       });
 
@@ -652,18 +660,37 @@ export function OrderModal() {
 
                 <ShippingRateSummary cart={cart} shippingLoading={shippingLoading} />
 
-                {currency.code !== cart.currency.code && (
-                  <div className="flex items-start gap-2 bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-md p-2.5 text-[11px] text-[#526075] dark:text-[#94A3B8]">
+                <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-md p-3 space-y-2 text-[11px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="modal-settlement-currency"
+                      className="font-medium text-[#172337] dark:text-[#F8FAFC]"
+                    >
+                      Settlement Currency
+                    </label>
+                    <select
+                      id="modal-settlement-currency"
+                      value={currency.code}
+                      onChange={(e) => setCurrencyCode(e.target.value as CurrencyCode)}
+                      className="bg-[#F4F7FC] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded px-2 py-1 text-[11px] font-medium text-[#172337] dark:text-[#F8FAFC] focus:outline-none focus:border-[#2370F4] dark:focus:border-[#60A5FA]"
+                    >
+                      {currencies.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.code} ({c.symbol})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex items-start gap-2 text-[#526075] dark:text-[#94A3B8]">
                     <Info className="w-3.5 h-3.5 text-[#2370F4] dark:text-[#60A5FA] shrink-0 mt-0.5" />
                     <span>
-                      Displayed in {currency.code}. Settles in{' '}
+                      Settles in <strong className="text-[#172337] dark:text-[#F8FAFC]">{currency.code}</strong>:{' '}
                       <strong className="tabular-nums text-[#172337] dark:text-[#F8FAFC]">
-                        {formatMoney(cart.totals.total, cart.currency.symbol, cart.currency.code)}
+                        {formatPrice(cart.totals.total, cart.currency.code)}
                       </strong>
-                      .
                     </span>
                   </div>
-                )}
+                </div>
 
                 {needsShipping && !hasValidShipping && !shippingLoading && (
                   <p className="text-[11px] text-[#2370F4] dark:text-[#60A5FA]">

@@ -28,7 +28,12 @@ import { trackAnalyticsEvent, trackGtagPurchase } from '../lib/analytics';
 import { apiRequest } from '../lib/apiClient';
 import { formatDateShort, formatMoney, formatOrderStatus } from '../lib/format';
 import { applyPageSeo } from '../lib/seo';
-import type { OrderRecord, PaymentGatewayInfo, ShippingDestination } from '../types/commerce';
+import type {
+  CurrencyCode,
+  OrderRecord,
+  PaymentGatewayInfo,
+  ShippingDestination,
+} from '../types/commerce';
 
 function OrderPaymentInstructions({
   order,
@@ -833,6 +838,8 @@ export function CheckoutPage({ verifyMode = false }: { verifyMode?: boolean }) {
     navigate,
     showToast,
     currency,
+    currencies,
+    setCurrencyCode,
     formatPrice,
   } = useStore();
 
@@ -1130,6 +1137,7 @@ export function CheckoutPage({ verifyMode = false }: { verifyMode?: boolean }) {
           customerNote,
           paymentMethod: selectedGateway,
           selectedShippingRateId: cart.selected_shipping_rate || undefined,
+          currency: currency.code,
         },
       });
 
@@ -1458,18 +1466,39 @@ export function CheckoutPage({ verifyMode = false }: { verifyMode?: boolean }) {
 
             <ShippingRateSummary cart={cart} shippingLoading={shippingLoading} />
 
-            {currency.code !== cart.currency.code && (
-              <div className="flex items-start gap-2.5 bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-md p-3 text-xs text-[#526075] dark:text-[#94A3B8]">
+            <div className="bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-md p-3.5 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <label
+                  htmlFor="checkout-settlement-currency"
+                  className="font-medium text-[#172337] dark:text-[#F8FAFC]"
+                >
+                  Settlement Currency
+                </label>
+                <select
+                  id="checkout-settlement-currency"
+                  value={currency.code}
+                  onChange={(e) => setCurrencyCode(e.target.value as CurrencyCode)}
+                  className="bg-[#F4F7FC] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded px-2.5 py-1.5 text-xs font-medium text-[#172337] dark:text-[#F8FAFC] focus:outline-none focus:border-[#2370F4] dark:focus:border-[#60A5FA]"
+                >
+                  {currencies.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code} ({c.symbol}) – {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-start gap-2 text-[#526075] dark:text-[#94A3B8]">
                 <Info className="w-4 h-4 text-[#2370F4] dark:text-[#60A5FA] shrink-0 mt-0.5" />
                 <p>
-                  Amounts are displayed in <strong>{currency.code}</strong> using current FX rates. Orders settle in base store currency{' '}
-                  <strong className="tabular-nums text-[#172337] dark:text-[#F8FAFC]">
-                    {formatMoney(cart.totals.total, cart.currency.symbol, cart.currency.code)}
+                  Your order, WooCommerce receipt, and email confirmation will settle directly in{' '}
+                  <strong className="text-[#172337] dark:text-[#F8FAFC]">{currency.code}</strong>{' '}
+                  (<strong className="tabular-nums text-[#172337] dark:text-[#F8FAFC]">
+                    {formatPrice(cart.totals.total, cart.currency.code)}
                   </strong>
-                  .
+                  ).
                 </p>
               </div>
-            )}
+            </div>
 
             {needsShipping && !hasValidShipping && !shippingLoading && (
               <p className="text-xs text-[#2370F4] dark:text-[#60A5FA]">

@@ -1,5 +1,4 @@
 import crypto from 'crypto';
-import fs from 'fs';
 import { assertWooConfiguredInProd, DEFAULT_WOO_BACKEND_URL, getServerConfig, isDevFixtureMode, isWooRestConfigured } from '../config';
 import { devCustomerStore } from '../devFixtures';
 import { fetchWithTimeout, UpstreamApiError, wooRestRequest } from '../httpClient';
@@ -445,19 +444,6 @@ export async function authenticateCustomer(input: {
     );
   }
 
-  try {
-    const debugCfg = getServerConfig();
-    fs.mkdirSync('.data', { recursive: true });
-    fs.writeFileSync('.data/debug-auth.json', JSON.stringify({
-      identifierLower,
-      hasRecord: devCustomerStore.has(identifierLower),
-      storeKeys: Array.from(devCustomerStore.keys()),
-      isDev: isDevFixtureMode(),
-      hasConsumerKey: Boolean(debugCfg.woo.consumerKey),
-      hasConsumerSecret: Boolean(debugCfg.woo.consumerSecret),
-      storeUrl: debugCfg.woo.storeUrl,
-    }, null, 2));
-  } catch {}
   if (isDevFixtureMode()) {
     let devRecord = devCustomerStore.get(identifierLower);
     if (!devRecord) {

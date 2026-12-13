@@ -396,12 +396,22 @@ export function invalidateCachedStoreApiNonce(cartToken: string | undefined): vo
   if (cartToken) storeApiNonceCache.delete(cartToken);
 }
 
+export function isWooRestAuthOrPermissionError(err: unknown): boolean {
+  if (!(err instanceof UpstreamApiError)) return false;
+  return (
+    err.statusCode === 401 ||
+    err.statusCode === 403 ||
+    err.code === 'WOOCOMMERCE_NOT_CONFIGURED'
+  );
+}
+
 export async function wooStoreApiRequest<T>(
   endpoint: string,
   options: {
     method?: string;
     cartToken?: string;
     nonce?: string;
+    cookies?: string;
     query?: Record<string, string | number | boolean | undefined>;
     body?: unknown;
     timeoutMs?: number;
@@ -432,6 +442,9 @@ export async function wooStoreApiRequest<T>(
   }
   if (options.nonce) {
     headers['Nonce'] = options.nonce;
+  }
+  if (options.cookies) {
+    headers['Cookie'] = options.cookies;
   }
 
   const response = await fetchWithTimeout(

@@ -9,19 +9,31 @@ export const DEFAULT_NGN_CURRENCY: CurrencyOption = {
   minorUnit: 0,
 };
 
+const CURRENCY_DEFAULT_LOCALES: Record<string, string> = {
+  NGN: 'en-NG',
+  USD: 'en-US',
+  GBP: 'en-GB',
+  EUR: 'en-IE',
+  CAD: 'en-CA',
+  GHS: 'en-GH',
+  XAF: 'fr-CM',
+};
+
 export function formatMoney(
   value: string | number | undefined | null,
   currencySymbol = '₦',
   currencyCode = 'NGN',
-  locale = 'en-NG'
+  locale?: string
 ): string {
   const num = Number(value ?? 0);
+  const upperCode = (currencyCode || 'NGN').toUpperCase();
   if (!Number.isFinite(num)) return `${currencySymbol}0`;
+  const effectiveLocale = locale || CURRENCY_DEFAULT_LOCALES[upperCode] || 'en-NG';
   try {
-    return new Intl.NumberFormat(locale || 'en-NG', {
+    return new Intl.NumberFormat(effectiveLocale, {
       style: 'currency',
-      currency: currencyCode || 'NGN',
-      maximumFractionDigits: currencyCode === 'NGN' || currencyCode === 'XAF' ? (num % 1 === 0 ? 0 : 2) : 2,
+      currency: upperCode,
+      maximumFractionDigits: upperCode === 'NGN' || upperCode === 'XAF' ? (num % 1 === 0 ? 0 : 2) : 2,
     }).format(num);
   } catch {
     return `${currencySymbol}${num.toLocaleString()}`;

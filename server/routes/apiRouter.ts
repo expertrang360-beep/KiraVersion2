@@ -1036,6 +1036,7 @@ export function createApiRouter(): express.Router {
         customerNote,
         paymentMethod,
         selectedShippingRateId,
+        currency,
       } = req.body;
 
       const checkoutResult = await submitCheckoutOrder({
@@ -1047,6 +1048,7 @@ export function createApiRouter(): express.Router {
         customerNote,
         paymentMethod,
         selectedShippingRateId,
+        currency: typeof currency === 'string' ? currency : undefined,
       });
 
       if (checkoutResult.cartToken) {
@@ -1061,7 +1063,7 @@ export function createApiRouter(): express.Router {
         type: 'purchase',
         path: `/checkout/order-received/${checkoutResult.order.id}`,
         orderId: checkoutResult.order.id,
-        valueNgn: Number(checkoutResult.order.total || 0),
+        valueNgn: Number(checkoutResult.baseTotalNgn || checkoutResult.order.total || 0),
         paymentMethod: checkoutResult.order.payment_method_title || paymentMethod,
         userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : undefined,
       });

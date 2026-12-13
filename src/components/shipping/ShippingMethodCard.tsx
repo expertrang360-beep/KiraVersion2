@@ -1,12 +1,10 @@
 import { useStore } from '../../context/StoreContext';
-import { formatMoney } from '../../lib/format';
 import type { ShippingRate } from '../../types/commerce';
 
 export function ShippingMethodCard({
   rate,
   inputName,
   cartCurrencyCode,
-  cartCurrencySymbol,
   disabled,
   onSelect,
 }: {
@@ -17,11 +15,9 @@ export function ShippingMethodCard({
   disabled?: boolean;
   onSelect: (rateId: string, packageId?: number) => void;
 }) {
-  const { currency, formatPrice } = useStore();
+  const { formatPrice } = useStore();
   const numericPrice = Number(rate.price || 0);
   const sourceCurrency = rate.currency_code || cartCurrencyCode || 'NGN';
-  const sourceSymbol = rate.currency_symbol || cartCurrencySymbol || '₦';
-  const showBaseNote = numericPrice > 0 && currency.code !== sourceCurrency;
 
   return (
     <label
@@ -65,11 +61,6 @@ export function ShippingMethodCard({
           <span className="block text-xs sm:text-sm font-semibold text-[#172337] dark:text-[#F8FAFC] tabular-nums">
             {numericPrice === 0 ? 'Free' : formatPrice(rate.price, sourceCurrency)}
           </span>
-          {showBaseNote && (
-            <span className="block text-[10px] text-[#526075] dark:text-[#94A3B8] tabular-nums">
-              ({formatMoney(rate.price, sourceSymbol, sourceCurrency)})
-            </span>
-          )}
         </div>
       </div>
     </label>
