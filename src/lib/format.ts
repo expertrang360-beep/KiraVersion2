@@ -12,11 +12,6 @@ export const DEFAULT_NGN_CURRENCY: CurrencyOption = {
 const CURRENCY_DEFAULT_LOCALES: Record<string, string> = {
   NGN: 'en-NG',
   USD: 'en-US',
-  GBP: 'en-GB',
-  EUR: 'en-IE',
-  CAD: 'en-CA',
-  GHS: 'en-GH',
-  XAF: 'fr-CM',
 };
 
 export function formatMoney(
@@ -33,7 +28,7 @@ export function formatMoney(
     return new Intl.NumberFormat(effectiveLocale, {
       style: 'currency',
       currency: upperCode,
-      maximumFractionDigits: upperCode === 'NGN' || upperCode === 'XAF' ? (num % 1 === 0 ? 0 : 2) : 2,
+      maximumFractionDigits: upperCode === 'NGN' ? (num % 1 === 0 ? 0 : 2) : 2,
     }).format(num);
   } catch {
     return `${currencySymbol}${num.toLocaleString()}`;

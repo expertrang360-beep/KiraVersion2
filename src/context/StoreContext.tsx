@@ -29,12 +29,7 @@ export type ThemeMode = 'light' | 'dark';
 
 const FALLBACK_CURRENCIES: CurrencyOption[] = [
   DEFAULT_NGN_CURRENCY,
-  { code: 'USD', symbol: '$', name: 'US Dollar', locale: 'en-US', rateFromNgn: 0.00063, minorUnit: 2 },
-  { code: 'GBP', symbol: '£', name: 'British Pound', locale: 'en-GB', rateFromNgn: 0.0005, minorUnit: 2 },
-  { code: 'EUR', symbol: '€', name: 'Euro', locale: 'en-IE', rateFromNgn: 0.00059, minorUnit: 2 },
-  { code: 'CAD', symbol: 'CA$', name: 'Canadian Dollar', locale: 'en-CA', rateFromNgn: 0.00088, minorUnit: 2 },
-  { code: 'GHS', symbol: 'GH₵', name: 'Ghanaian Cedi', locale: 'en-GH', rateFromNgn: 0.0095, minorUnit: 2 },
-  { code: 'XAF', symbol: 'FCFA', name: 'Central African CFA', locale: 'fr-CM', rateFromNgn: 0.39, minorUnit: 0 },
+  { code: 'USD', symbol: '$', name: 'US Dollar', locale: 'en-US', rateFromNgn: 0.00078, minorUnit: 2 },
 ];
 
 const EMPTY_CART: CartState = {
@@ -521,19 +516,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .then((res) => setHealth(res))
       .catch(() => null);
 
-    cachedApiFetch<CurrencyFeed>('store:currencies', '/api/currencies', {
+    cachedApiFetch<CurrencyFeed>('store:currencies:v2', '/api/currencies', {
       ttlMs: 1000 * 60 * 15,
       onUpdate: (feed) => {
-        if (feed?.currencies?.length) {
-          setCurrencies(feed.currencies);
+        const filtered = (feed?.currencies || []).filter(
+          (c) => c.code === 'NGN' || c.code === 'USD'
+        );
+        if (filtered.length) {
+          setCurrencies(filtered);
           setCurrencyFeedSource(feed.source);
           setCurrencyUpdatedAt(feed.updatedAt);
         }
       },
     })
       .then((feed) => {
-        if (feed?.currencies?.length) {
-          setCurrencies(feed.currencies);
+        const filtered = (feed?.currencies || []).filter(
+          (c) => c.code === 'NGN' || c.code === 'USD'
+        );
+        if (filtered.length) {
+          setCurrencies(filtered);
           setCurrencyFeedSource(feed.source);
           setCurrencyUpdatedAt(feed.updatedAt);
         }

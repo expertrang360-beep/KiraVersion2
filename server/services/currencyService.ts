@@ -3,14 +3,11 @@ import { getServerConfig } from '../config';
 import { fetchWithTimeout } from '../httpClient';
 import type { CurrencyCode, CurrencyFeed, CurrencyOption } from '../../src/types/commerce';
 
+const SUPPORTED_CURRENCY_CODES = new Set<CurrencyCode>(['NGN', 'USD']);
+
 const BASELINE_CURRENCIES: CurrencyOption[] = [
   { code: 'NGN', symbol: '₦', name: 'Nigerian Naira', locale: 'en-NG', rateFromNgn: 1, minorUnit: 0 },
   { code: 'USD', symbol: '$', name: 'US Dollar', locale: 'en-US', rateFromNgn: 0.00078, minorUnit: 2 },
-  { code: 'GBP', symbol: '£', name: 'British Pound', locale: 'en-GB', rateFromNgn: 0.0005, minorUnit: 2 },
-  { code: 'EUR', symbol: '€', name: 'Euro', locale: 'en-IE', rateFromNgn: 0.00059, minorUnit: 2 },
-  { code: 'CAD', symbol: 'CA$', name: 'Canadian Dollar', locale: 'en-CA', rateFromNgn: 0.00088, minorUnit: 2 },
-  { code: 'GHS', symbol: 'GH₵', name: 'Ghanaian Cedi', locale: 'en-GH', rateFromNgn: 0.0095, minorUnit: 2 },
-  { code: 'XAF', symbol: 'FCFA', name: 'Central African CFA', locale: 'fr-CM', rateFromNgn: 0.39, minorUnit: 0 },
 ];
 
 export interface YayCurrencyEntry {
@@ -23,7 +20,6 @@ export interface YayCurrencyEntry {
 const DEFAULT_YAY_CURRENCY_MAP: Record<string, YayCurrencyEntry> = {
   NGN: { id: 14180, code: 'NGN', rate: 1, minorUnit: 0 },
   USD: { id: 14181, code: 'USD', rate: 0.00078, minorUnit: 2 },
-  GBP: { id: 14182, code: 'GBP', rate: 0.00078, minorUnit: 2 },
 };
 
 const CACHE_KEY = 'fx:ngn-rates';
@@ -59,7 +55,15 @@ export async function getYayCurrencyMap(): Promise<Record<string, YayCurrencyEnt
           const id = Number(item.ID || 0);
           const rate = Number(item.rate || 0);
           const enabled = item.status === undefined || String(item.status) === '1';
-          if (code && Number.isInteger(id) && id > 0 && Number.isFinite(rate) && rate > 0 && enabled) {
+          if (
+            code &&
+            SUPPORTED_CURRENCY_CODES.has(code as CurrencyCode) &&
+            Number.isInteger(id) &&
+            id > 0 &&
+            Number.isFinite(rate) &&
+            rate > 0 &&
+            enabled
+          ) {
             map[code] = {
               id,
               code,

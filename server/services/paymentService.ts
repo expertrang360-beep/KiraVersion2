@@ -38,7 +38,7 @@ const DEFAULT_PAYMENT_CONFIG: PaymentConfiguration = {
       enabled: true,
       isDefault: true,
       sortOrder: 1,
-      supportedCurrencies: ['NGN', 'USD', 'GBP', 'EUR'],
+      supportedCurrencies: ['NGN', 'USD'],
     },
     {
       id: 'bacs',
@@ -51,7 +51,7 @@ const DEFAULT_PAYMENT_CONFIG: PaymentConfiguration = {
       enabled: true,
       isDefault: false,
       sortOrder: 2,
-      supportedCurrencies: ['NGN', 'USD', 'GBP', 'EUR', 'CAD', 'GHS', 'XAF'],
+      supportedCurrencies: ['NGN', 'USD'],
       bankAccounts: [
         {
           id: 'acct-access-ngn',
@@ -195,9 +195,9 @@ export function updatePaymentConfiguration(input: {
     const currencies = Array.isArray(raw.supportedCurrencies)
       ? raw.supportedCurrencies
           .map((c) => sanitizePlainText(String(c), 6).toUpperCase())
-          .filter(Boolean)
-          .slice(0, 10)
-      : ['NGN'];
+          .filter((c) => c === 'NGN' || c === 'USD')
+          .slice(0, 2)
+      : ['NGN', 'USD'];
 
     const method: PaymentMethodConfig = {
       id,
@@ -489,9 +489,7 @@ export async function inspectPaymentGateways(): Promise<PaymentGatewayInfo[]> {
           supportsStoreApi: supportsBlocks,
           requiresServerBridge: isNomba,
           configured: isNomba ? nombaReady || isWooRestConfigured(cfg) || supportsBlocks : true,
-          supportedCurrencies: isNomba
-            ? ['NGN', 'USD', 'GBP', 'EUR']
-            : ['NGN', 'USD', 'GBP', 'EUR', 'CAD', 'GHS', 'XAF'],
+          supportedCurrencies: ['NGN', 'USD'],
           ...(bacsParsed?.bankAccounts.length ? { bankAccounts: bacsParsed.bankAccounts } : {}),
           ...(bacsParsed?.remittanceDetails ? { remittanceDetails: bacsParsed.remittanceDetails } : {}),
         });
@@ -564,9 +562,7 @@ export async function inspectPaymentGateways(): Promise<PaymentGatewayInfo[]> {
       supportsStoreApi: true,
       requiresServerBridge: isNomba,
       configured: true,
-      supportedCurrencies: isNomba
-        ? ['NGN', 'USD', 'GBP', 'EUR']
-        : ['NGN', 'USD', 'GBP', 'EUR', 'CAD', 'GHS', 'XAF'],
+      supportedCurrencies: ['NGN', 'USD'],
     });
   }
 

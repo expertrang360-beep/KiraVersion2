@@ -116,7 +116,7 @@ export function OrderModal() {
     }
 
     cachedApiFetch<{ gateways: PaymentGatewayInfo[] }>(
-      'payment:gateways',
+      'payment:gateways:v2',
       '/api/payment/gateways',
       { ttlMs: 1000 * 60 * 10 }
     )

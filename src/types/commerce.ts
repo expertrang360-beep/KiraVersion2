@@ -450,7 +450,7 @@ export interface IntegrationHealthStatus {
   };
 }
 
-export type CurrencyCode = 'NGN' | 'USD' | 'GBP' | 'EUR' | 'CAD' | 'GHS' | 'XAF';
+export type CurrencyCode = 'NGN' | 'USD';
 
 export interface CurrencyOption {
   code: CurrencyCode;

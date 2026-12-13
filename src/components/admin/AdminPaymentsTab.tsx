@@ -18,7 +18,7 @@ interface AdminPaymentConfigResponse {
   };
 }
 
-const CURRENCY_CHOICES = ['NGN', 'USD', 'GBP', 'EUR', 'CAD', 'GHS', 'XAF'];
+const CURRENCY_CHOICES = ['NGN', 'USD'];
 
 function methodTypeLabel(type: PaymentMethodType): string {
   switch (type) {

@@ -452,7 +452,7 @@ export async function submitCheckoutOrder(
   const yayCurrencyId = await getYayCurrencyId(targetCurrency.code).catch(() => null);
   const yayCookie = yayCurrencyId ? `yay_currency_widget=${yayCurrencyId}` : undefined;
 
-  // For non-base currencies not configured natively in YayCurrency on WooCommerce (e.g. EUR, CAD, GHS, XAF),
+  // For non-base currencies not configured natively in YayCurrency on WooCommerce,
   // create the order via WooCommerce REST API in the chosen currency if REST permissions are available.
   if (!isBaseCurrency && !yayCurrencyId && isWooRestConfigured()) {
     try {
@@ -562,7 +562,7 @@ export async function submitCheckoutOrder(
     }
   }
 
-  // Native WooCommerce Store API checkout (passes YayCurrency cookie for USD/GBP/NGN so WooCommerce
+  // Native WooCommerce Store API checkout (passes YayCurrency cookie for NGN/USD so WooCommerce
   // Orders, transactional emails, Nomba checkout, and Bank Transfer settle directly in customer's chosen currency)
   const initialCart = await wooStoreApiRequest<StoreApiCartRaw>('cart', {
     cartToken,
