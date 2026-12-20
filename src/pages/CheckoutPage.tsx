@@ -13,7 +13,7 @@ import {
   consumePendingNombaSession,
   isAllowedNombaUrl,
   matchGatewayForMethod,
-  NombaInlineCheckoutPanel,
+  NombaRedirectCheckoutPanel,
   setPendingNombaSession,
   type NombaInlineSession,
 } from '../components/payment/OrderPaymentPanels';
@@ -690,7 +690,7 @@ export function OrderPayPage({
           </div>
         ) : inlineNombaSession ? (
           <div className="space-y-4 pt-2 border-t border-[#E2E8F0] dark:border-[#25344D]">
-            <NombaInlineCheckoutPanel
+            <NombaRedirectCheckoutPanel
               order={order}
               session={inlineNombaSession}
               checkingStatus={checkingStatus}
@@ -1145,12 +1145,15 @@ export function CheckoutPage({ verifyMode = false }: { verifyMode?: boolean }) {
       await refreshCart();
 
       if (selectedGateway.toLowerCase().includes('nomba')) {
-        if (res.nombaCheckoutLink) {
+        const safeUrl = res.nombaCheckoutLink ? isAllowedNombaUrl(res.nombaCheckoutLink) : null;
+        if (safeUrl) {
           setPendingNombaSession(res.order.id, {
-            checkoutLink: res.nombaCheckoutLink,
+            checkoutLink: safeUrl,
             orderReference: `WOO-${res.order.id}`,
             paymentSource: 'woocommerce-nomba-gateway',
           });
+          window.location.assign(safeUrl);
+          return;
         }
         const params = new URLSearchParams();
         if (keyToken) params.set('key', keyToken);

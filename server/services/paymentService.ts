@@ -73,7 +73,7 @@ const DEFAULT_PAYMENT_CONFIG: PaymentConfiguration = {
       description:
         'Pay with Card (Mastercard, Visa, Verve & Amex) and Bank Transfer payments via Nomba.',
       instructions:
-        'Complete payment securely via Nomba inline checkout or hosted checkout page.',
+        'You will be redirected to Nomba’s secure full-page checkout to complete your payment.',
       enabled: true,
       isDefault: false,
       sortOrder: 2,

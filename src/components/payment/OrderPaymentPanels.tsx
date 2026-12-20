@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Building2,
   Check,
@@ -210,7 +210,7 @@ export function BankTransferDetailsCard({
   );
 }
 
-export function NombaInlineCheckoutPanel({
+export function NombaRedirectCheckoutPanel({
   order,
   session,
   checkingStatus,
@@ -223,77 +223,82 @@ export function NombaInlineCheckoutPanel({
   onCheckStatus: () => void;
   onCancel: () => void;
 }) {
-  const [frameLoaded, setFrameLoaded] = useState(false);
+  const redirectedRef = useRef<string | null>(null);
   const safeCheckoutUrl = isAllowedNombaUrl(session.checkoutLink);
+
+  useEffect(() => {
+    if (!safeCheckoutUrl || redirectedRef.current === safeCheckoutUrl) return;
+    redirectedRef.current = safeCheckoutUrl;
+    const timer = window.setTimeout(() => {
+      try {
+        window.location.assign(safeCheckoutUrl);
+      } catch {
+        // Fallback link button remains visible below
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [safeCheckoutUrl]);
 
   if (!safeCheckoutUrl) {
     return null;
   }
 
   return (
-    <div className="border border-[#E2E8F0] dark:border-[#25344D] rounded-xl overflow-hidden bg-white dark:bg-[#172337]">
-      <div className="px-4 sm:px-5 py-3.5 bg-[#FFFFFF] dark:bg-[#131C2E] border-b border-[#E2E8F0] dark:border-[#25344D] flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <ShieldCheck className="w-4 h-4 text-[#2370F4] dark:text-[#60A5FA]" />
-          <div>
-            <p className="text-xs font-semibold text-[#172337] dark:text-[#F8FAFC]">
-              Nomba Inline Checkout · Order #{order.number}
-            </p>
-            <p className="text-[11px] text-[#526075] dark:text-[#94A3B8] tabular-nums">
-              Total due: {formatMoney(order.total, order.currency_symbol, order.currency)}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={safeCheckoutUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA]"
-          >
-            <span>Open in New Tab</span>
-            <ExternalLink className="w-3 h-3" />
-          </a>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="px-3 py-1.5 border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-xs text-[#526075] dark:text-[#94A3B8] hover:text-[#172337] dark:hover:text-[#F8FAFC]"
-          >
-            Switch Method
-          </button>
-        </div>
+    <div className="border border-[#E2E8F0] dark:border-[#25344D] rounded-xl overflow-hidden bg-white dark:bg-[#172337] p-6 sm:p-8 text-center space-y-5">
+      <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-[#2370F4]/10 dark:bg-[#2370F4]/20 text-[#2370F4] dark:text-[#60A5FA]">
+        <ShieldCheck className="w-6 h-6" />
       </div>
 
-      <div className="relative bg-white min-h-[640px]">
-        {!frameLoaded && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-xs text-[#526075] bg-[#FFFFFF]">
-            <Loader2 className="w-5 h-5 animate-spin text-[#2370F4]" />
-            <span>Loading Nomba secure payment interface...</span>
-          </div>
-        )}
-        <iframe
-          src={safeCheckoutUrl}
-          title={`Nomba Checkout for Order #${order.number}`}
-          onLoad={() => setFrameLoaded(true)}
-          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-top-navigation-by-user-activation"
-          className="w-full h-[640px] border-0 bg-white block"
-        />
-      </div>
-
-      <div className="px-4 sm:px-5 py-3.5 bg-[#FFFFFF] dark:bg-[#131C2E] border-t border-[#E2E8F0] dark:border-[#25344D] flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[11px] text-[#526075] dark:text-[#94A3B8]">
-          Order confirmation updates automatically once Nomba &amp; WooCommerce verify settlement.
+      <div className="space-y-2 max-w-md mx-auto">
+        <p className="text-xs uppercase tracking-[0.14em] font-semibold text-[#2370F4] dark:text-[#60A5FA]">
+          Full-Page Secure Checkout
         </p>
+        <h3 className="font-display text-2xl text-[#172337] dark:text-[#F8FAFC]">
+          Redirecting to Nomba Payment Page
+        </h3>
+        <p className="text-sm text-[#526075] dark:text-[#94A3B8] leading-relaxed">
+          Complete your payment of{' '}
+          <strong className="text-[#172337] dark:text-[#F8FAFC] tabular-nums">
+            {formatMoney(order.total, order.currency_symbol, order.currency)}
+          </strong>{' '}
+          for Order <strong>#{order.number}</strong> on Nomba&apos;s full-screen checkout page. You will return here automatically once payment finishes.
+        </p>
+      </div>
+
+      <div className="flex items-center justify-center gap-2 text-xs text-[#526075] dark:text-[#94A3B8]">
+        <Loader2 className="w-4 h-4 animate-spin text-[#2370F4] dark:text-[#60A5FA]" />
+        <span>Opening secure payment page...</span>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+        <a
+          href={safeCheckoutUrl}
+          className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#2370F4] hover:bg-[#1B5CD1] text-white text-sm font-semibold rounded-md transition-colors"
+        >
+          <span>Continue to Nomba Checkout</span>
+          <ExternalLink className="w-4 h-4" />
+        </a>
         <button
           type="button"
           disabled={checkingStatus}
           onClick={onCheckStatus}
-          className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium rounded-md disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-3 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium rounded-md disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${checkingStatus ? 'animate-spin' : ''}`} />
-          <span>{checkingStatus ? 'Checking Verification...' : "I've Completed Payment"}</span>
+          <span>{checkingStatus ? 'Checking...' : "I've Completed Payment"}</span>
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="px-4 py-3 border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-xs font-medium text-[#526075] dark:text-[#94A3B8] hover:text-[#172337] dark:hover:text-[#F8FAFC]"
+        >
+          Switch Method
         </button>
       </div>
+
+      <p className="text-[11px] text-[#526075] dark:text-[#94A3B8]">
+        If redirection doesn&apos;t start automatically, click <strong>Continue to Nomba Checkout</strong> above.
+      </p>
     </div>
   );
 }

@@ -557,7 +557,7 @@ export async function initiateOrderPayAction(
   }
 ): Promise<
   | {
-      action: 'inline_nomba';
+      action: 'redirect';
       checkoutLink: string;
       orderReference: string;
       paymentSource: 'nomba-direct' | 'woocommerce-nomba-gateway';
@@ -657,7 +657,7 @@ export async function initiateOrderPayAction(
       callbackUrl,
     });
     return {
-      action: 'inline_nomba',
+      action: 'redirect',
       checkoutLink: payment.checkoutLink,
       orderReference: payment.orderReference,
       paymentSource: payment.source,

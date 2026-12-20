@@ -12,6 +12,7 @@ import type {
 } from '../types/commerce';
 import {
   BankTransferDetailsCard,
+  isAllowedNombaUrl,
   matchGatewayForMethod,
   setPendingNombaSession,
 } from './payment/OrderPaymentPanels';
@@ -266,12 +267,16 @@ export function OrderModal() {
 
       if (selectedGateway.toLowerCase().includes('nomba')) {
         const keyToken = res.receiptKey || res.order.order_key || '';
-        if (res.nombaCheckoutLink) {
+        const safeUrl = res.nombaCheckoutLink ? isAllowedNombaUrl(res.nombaCheckoutLink) : null;
+        if (safeUrl) {
           setPendingNombaSession(res.order.id, {
-            checkoutLink: res.nombaCheckoutLink,
+            checkoutLink: safeUrl,
             orderReference: `WOO-${res.order.id}`,
             paymentSource: 'woocommerce-nomba-gateway',
           });
+          closeOrderModal();
+          window.location.assign(safeUrl);
+          return;
         }
         const params = new URLSearchParams();
         if (keyToken) params.set('key', keyToken);
