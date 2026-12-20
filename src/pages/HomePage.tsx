@@ -1,5 +1,19 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, CreditCard, MessageCircle, ShieldCheck, Truck } from 'lucide-react';
+import {
+  ArrowRight,
+  Bath,
+  Beaker,
+  CreditCard,
+  Droplets,
+  FlaskConical,
+  Leaf,
+  MessageCircle,
+  Package,
+  Pill,
+  ShieldCheck,
+  Sparkles,
+  Truck,
+} from 'lucide-react';
 import { CommunityReviewsSlider } from '../components/CommunityReviewsSlider';
 import { ProductCard } from '../components/ProductCard';
 import { SmartImage } from '../components/SmartImage';
@@ -9,8 +23,23 @@ import { cachedApiFetch, getCacheEntry, seedProductCache } from '../lib/clientCa
 import { applyPageSeo, buildOrganizationJsonLd } from '../lib/seo';
 import type { Product, ProductReview } from '../types/commerce';
 
+const INITIAL_HOME_CATEGORIES = 18;
+
+function getCategoryIcon(slug: string, name: string) {
+  const key = `${slug} ${name}`.toLowerCase();
+  if (/oil|serum|concentrate|extract|milk/.test(key)) return Droplets;
+  if (/powder|butter|organic/.test(key)) return Leaf;
+  if (/supplement|capsule|vitamin/.test(key)) return Pill;
+  if (/acid|peel|cleanser|toner/.test(key)) return FlaskConical;
+  if (/shower|bath|soap|wash|scrub/.test(key)) return Bath;
+  if (/container|accessor|bottle|jar/.test(key)) return Package;
+  if (/tube|cream|lotion|face/.test(key)) return Beaker;
+  return Sparkles;
+}
+
 export function HomePage() {
   const { navigate, categories, categoriesLoading } = useStore();
+  const [showAllCategories, setShowAllCategories] = useState(false);
   const [activeTab, setActiveTab] = useState<'bestselling' | 'newest' | 'featured'>('bestselling');
   const [products, setProducts] = useState<Product[]>(
     () => getCacheEntry<{ products: Product[] }>('home:products:bestselling')?.data?.products || []
@@ -239,90 +268,100 @@ export function HomePage() {
       </section>
 
       {/* Live Store Categories */}
-      {(categoriesLoading || categories.length > 0) && (
-        <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-12 border-t border-[#E2E8F0] dark:border-[#25344D]">
-          <div className="flex items-end justify-between gap-4 mb-8">
-            <div>
-              <p className="text-xs uppercase tracking-[0.16em] text-[#526075] dark:text-[#94A3B8]">
-                Live Store Catalog
-              </p>
-              <h2 className="mt-1 font-display text-3xl text-[#172337] dark:text-[#F8FAFC]">
-                Shop by Category
-              </h2>
-            </div>
-            <a
-              href="/shop"
-              onClick={(e) => go(e, '/shop')}
-              className="text-sm text-[#172337] dark:text-[#F8FAFC] border-b border-[#E2E8F0] dark:border-[#25344D] hover:border-[#172337] dark:hover:border-[#F8FAFC] pb-0.5 whitespace-nowrap"
-            >
-              View All {categories.length > 0 ? `(${categories.length})` : ''}
-            </a>
-          </div>
+      {(categoriesLoading || categories.length > 0) && (() => {
+        const visibleCategories = showAllCategories
+          ? categories
+          : categories.slice(0, INITIAL_HOME_CATEGORIES);
+        const hiddenCount = Math.max(0, categories.length - visibleCategories.length);
 
-          {categoriesLoading && categories.length === 0 ? (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                <div key={n} className="space-y-2.5 animate-pulse">
-                  <div className="aspect-[4/3] w-full rounded-lg bg-[#F4F7FC] dark:bg-[#131C2E]" />
-                  <div className="h-4 w-2/3 bg-[#F4F7FC] dark:bg-[#131C2E] rounded" />
-                </div>
-              ))}
+        return (
+          <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-12 border-t border-[#E2E8F0] dark:border-[#25344D]">
+            <div className="flex items-end justify-between gap-4 mb-8">
+              <div>
+                <p className="text-xs uppercase tracking-[0.16em] text-[#526075] dark:text-[#94A3B8]">
+                  Live Store Catalog{categories.length > 0 ? ` · ${categories.length} Categories` : ''}
+                </p>
+                <h2 className="mt-1 font-display text-3xl text-[#172337] dark:text-[#F8FAFC]">
+                  Shop by Category
+                </h2>
+              </div>
+              <a
+                href="/shop"
+                onClick={(e) => go(e, '/shop')}
+                className="text-sm text-[#172337] dark:text-[#F8FAFC] border-b border-[#E2E8F0] dark:border-[#25344D] hover:border-[#172337] dark:hover:border-[#F8FAFC] pb-0.5 whitespace-nowrap"
+              >
+                Explore All
+              </a>
             </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-                {categories.slice(0, 8).map((cat) => (
-                  <a
-                    key={cat.id}
-                    href={`/product-category/${cat.slug}`}
-                    onClick={(e) => go(e, `/product-category/${cat.slug}`)}
-                    className="group block"
-                  >
-                    <div className="aspect-[4/3] w-full rounded-lg overflow-hidden bg-[#F4F7FC] dark:bg-[#131C2E]">
-                      <SmartImage
-                        src={cat.image?.src}
-                        alt={cat.image?.alt || cat.name}
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                      />
-                    </div>
-                    <div className="mt-2.5 flex items-baseline justify-between gap-2">
-                      <h3 className="font-sans text-xs sm:text-sm font-medium text-[#172337] dark:text-[#F8FAFC] group-hover:text-[#2370F4] dark:group-hover:text-[#60A5FA] transition-colors truncate">
-                        {cat.name}
-                      </h3>
-                      <span className="text-xs text-[#526075] dark:text-[#94A3B8] tabular-nums shrink-0">
-                        {cat.count}
-                      </span>
-                    </div>
-                  </a>
+
+            {categoriesLoading && categories.length === 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-5">
+                {Array.from({ length: 12 }).map((_, idx) => (
+                  <div key={idx} className="space-y-2.5 animate-pulse">
+                    <div className="aspect-[4/3] w-full rounded-lg bg-[#F4F7FC] dark:bg-[#131C2E]" />
+                    <div className="h-4 w-3/4 bg-[#F4F7FC] dark:bg-[#131C2E] rounded" />
+                  </div>
                 ))}
               </div>
-
-              {categories.length > 8 && (
-                <div className="mt-8 pt-6 border-t border-[#E2E8F0] dark:border-[#25344D]">
-                  <p className="text-[11px] uppercase tracking-[0.14em] text-[#526075] dark:text-[#94A3B8] mb-3">
-                    More Departments
-                  </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-6 gap-y-2.5">
-                    {categories.slice(8).map((cat) => (
+            ) : (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-5">
+                  {visibleCategories.map((cat) => {
+                    const Icon = getCategoryIcon(cat.slug, cat.name);
+                    return (
                       <a
                         key={cat.id}
                         href={`/product-category/${cat.slug}`}
                         onClick={(e) => go(e, `/product-category/${cat.slug}`)}
-                        className="group flex items-baseline justify-between gap-2 py-1.5 border-b border-[#E2E8F0]/70 dark:border-[#25344D] text-xs sm:text-sm text-[#172337] dark:text-[#F8FAFC] hover:text-[#2370F4] dark:hover:text-[#60A5FA] hover:border-[#2370F4] dark:hover:border-[#60A5FA] transition-colors"
+                        className="group block"
                       >
-                        <span className="truncate font-medium">{cat.name}</span>
-                        <span className="text-xs text-[#526075] dark:text-[#94A3B8] tabular-nums shrink-0">
-                          {cat.count}
-                        </span>
+                        <div className="aspect-[4/3] w-full rounded-lg overflow-hidden bg-[#F4F7FC] dark:bg-[#131C2E] border border-[#E2E8F0]/70 dark:border-[#25344D] group-hover:border-[#2370F4]/50 dark:group-hover:border-[#60A5FA]/50 transition-colors">
+                          {cat.image?.src ? (
+                            <SmartImage
+                              src={cat.image.src}
+                              alt={cat.image.alt || cat.name}
+                              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-gradient-to-br from-[#F4F7FC] via-[#EBF1FA] to-[#DFE9F8] dark:from-[#131C2E] dark:via-[#172337] dark:to-[#1E2E49] flex flex-col items-center justify-center gap-1.5 text-[#2370F4] dark:text-[#60A5FA] transition-transform duration-300 group-hover:scale-[1.04]">
+                              <Icon className="w-6 h-6 opacity-80" strokeWidth={1.6} aria-hidden="true" />
+                              <span className="text-[11px] font-medium tabular-nums text-[#526075] dark:text-[#94A3B8]">
+                                {cat.count} {cat.count === 1 ? 'item' : 'items'}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="mt-2.5 flex items-start justify-between gap-2">
+                          <h3 className="font-sans text-xs sm:text-[13px] font-medium leading-snug text-[#172337] dark:text-[#F8FAFC] group-hover:text-[#2370F4] dark:group-hover:text-[#60A5FA] transition-colors line-clamp-2">
+                            {cat.name}
+                          </h3>
+                          <span className="text-[11px] text-[#526075] dark:text-[#94A3B8] tabular-nums shrink-0 pt-0.5">
+                            {cat.count}
+                          </span>
+                        </div>
                       </a>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
-              )}
-            </>
-          )}
-        </section>
-      )}
+
+                {(hiddenCount > 0 || (showAllCategories && categories.length > INITIAL_HOME_CATEGORIES)) && (
+                  <div className="mt-8 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllCategories((prev) => !prev)}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 border border-[#E2E8F0] dark:border-[#25344D] hover:border-[#2370F4] dark:hover:border-[#60A5FA] text-xs font-semibold text-[#172337] dark:text-[#F8FAFC] rounded-md transition-colors"
+                    >
+                      {showAllCategories
+                        ? 'Show Fewer Categories'
+                        : `Show ${hiddenCount} More ${hiddenCount === 1 ? 'Category' : 'Categories'}`}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        );
+      })()}
 
       {/* Two-Column Product Display */}
       <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-[#E2E8F0] dark:border-[#25344D]">

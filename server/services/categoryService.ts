@@ -51,6 +51,49 @@ function mapWooCategory(raw: WooRawCategory): ProductCategory {
   };
 }
 
+const MAX_IMAGE_ENRICH_CONCURRENCY = 4;
+
+async function enrichMissingCategoryImages(
+  categories: ProductCategory[]
+): Promise<ProductCategory[]> {
+  const missing = categories.filter((c) => !c.image?.src && c.count > 0).slice(0, 12);
+  if (missing.length === 0) return categories;
+
+  const foundImages = new Map<number, { id: number; src: string; alt: string }>();
+
+  for (let i = 0; i < missing.length; i += MAX_IMAGE_ENRICH_CONCURRENCY) {
+    const batch = missing.slice(i, i + MAX_IMAGE_ENRICH_CONCURRENCY);
+    await Promise.allSettled(
+      batch.map(async (cat) => {
+        try {
+          const { data } = await wooStoreApiRequest<
+            Array<{ name?: string; images?: Array<{ id?: number; src?: string; alt?: string }> }>
+          >('products', {
+            query: { category: String(cat.id), per_page: 1 },
+            timeoutMs: 3500,
+          });
+          const firstImg = Array.isArray(data) ? data[0]?.images?.[0] : undefined;
+          if (firstImg?.src) {
+            foundImages.set(cat.id, {
+              id: Number(firstImg.id || 0),
+              src: resolveWooMediaUrl(firstImg.src),
+              alt: decodeHtmlEntities(sanitizePlainText(firstImg.alt || cat.name, 180)),
+            });
+          }
+        } catch {
+          // leave image null if upstream lookup fails or times out
+        }
+      })
+    );
+  }
+
+  if (foundImages.size === 0) return categories;
+  return categories.map((cat) => {
+    const img = foundImages.get(cat.id);
+    return img ? { ...cat, image: img } : cat;
+  });
+}
+
 let inflightCategories: Promise<ProductCategory[]> | null = null;
 
 export async function listCategories(): Promise<ProductCategory[]> {
@@ -101,14 +144,16 @@ export async function listCategories(): Promise<ProductCategory[]> {
 
       const mapped = rawCategories
         .filter((cat) => cat.slug !== 'uncategorized' && cat.count > 0)
-        .map(mapWooCategory)
-        .sort((a, b) => {
-          const imgDiff = Number(Boolean(b.image?.src)) - Number(Boolean(a.image?.src));
-          if (imgDiff !== 0) return imgDiff;
-          return b.count - a.count;
-        });
+        .map(mapWooCategory);
 
-      const finalCategories = mapped.length > 0 ? mapped : DEV_CATEGORIES;
+      const enriched = await enrichMissingCategoryImages(mapped);
+      const sorted = enriched.sort((a, b) => {
+        const imgDiff = Number(Boolean(b.image?.src)) - Number(Boolean(a.image?.src));
+        if (imgDiff !== 0) return imgDiff;
+        return b.count - a.count;
+      });
+
+      const finalCategories = sorted.length > 0 ? sorted : DEV_CATEGORIES;
       catalogCache.set('categories:all', finalCategories, 1000 * 60 * 30);
       return finalCategories;
     } catch {
