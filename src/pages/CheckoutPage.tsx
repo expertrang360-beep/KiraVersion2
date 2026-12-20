@@ -350,7 +350,7 @@ export function OrderPayPage({
   const [order, setOrder] = useState<OrderRecord | null>(null);
   const [gateways, setGateways] = useState<PaymentGatewayInfo[]>([]);
   const [eligible, setEligible] = useState(false);
-  const [selectedGateway, setSelectedGateway] = useState('nomba');
+  const [selectedGateway, setSelectedGateway] = useState('bacs');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
@@ -844,7 +844,7 @@ export function CheckoutPage({ verifyMode = false }: { verifyMode?: boolean }) {
   } = useStore();
 
   const [gateways, setGateways] = useState<PaymentGatewayInfo[]>([]);
-  const [selectedGateway, setSelectedGateway] = useState('nomba');
+  const [selectedGateway, setSelectedGateway] = useState('bacs');
   const [couponCode, setCouponCode] = useState('');
 
   const [firstName, setFirstName] = useState('');

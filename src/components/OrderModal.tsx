@@ -73,7 +73,7 @@ export function OrderModal() {
   } = useStore();
 
   const [gateways, setGateways] = useState<PaymentGatewayInfo[]>([]);
-  const [selectedGateway, setSelectedGateway] = useState('nomba');
+  const [selectedGateway, setSelectedGateway] = useState('bacs');
   const [couponCode, setCouponCode] = useState('');
 
   const [firstName, setFirstName] = useState(() => readCheckoutDraft().firstName || '');
@@ -116,7 +116,7 @@ export function OrderModal() {
     }
 
     cachedApiFetch<{ gateways: PaymentGatewayInfo[] }>(
-      'payment:gateways:v2',
+      'payment:gateways:v3',
       '/api/payment/gateways',
       { ttlMs: 1000 * 60 * 10 }
     )

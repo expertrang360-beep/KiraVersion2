@@ -28,19 +28,6 @@ interface WooGatewayRaw {
 const DEFAULT_PAYMENT_CONFIG: PaymentConfiguration = {
   methods: [
     {
-      id: 'nomba',
-      type: 'online-gateway',
-      title: 'Nomba Checkout (Cards, Bank Transfer & USSD)',
-      description:
-        'Pay with Card (Mastercard, Visa, Verve & Amex) and Bank Transfer payments via Nomba.',
-      instructions:
-        'Complete payment securely via Nomba inline checkout or hosted checkout page.',
-      enabled: true,
-      isDefault: true,
-      sortOrder: 1,
-      supportedCurrencies: ['NGN', 'USD'],
-    },
-    {
       id: 'bacs',
       type: 'bank_transfer',
       title: 'Direct Bank Transfer / MoneyGram, Ria & Western Union',
@@ -49,8 +36,8 @@ const DEFAULT_PAYMENT_CONFIG: PaymentConfiguration = {
       instructions:
         'Make your payment directly into our bank account. Please use your Order Number as the Payment Reference. Your order will not be shipped until the funds have cleared in our account.',
       enabled: true,
-      isDefault: false,
-      sortOrder: 2,
+      isDefault: true,
+      sortOrder: 1,
       supportedCurrencies: ['NGN', 'USD'],
       bankAccounts: [
         {
@@ -79,9 +66,37 @@ const DEFAULT_PAYMENT_CONFIG: PaymentConfiguration = {
           'Include your Order Number as payment reference. Contact +2347036535661 or Kirasecretskincare@gmail.com with transfer confirmation.',
       },
     },
+    {
+      id: 'nomba',
+      type: 'online-gateway',
+      title: 'Nomba Checkout (Cards, Bank Transfer & USSD)',
+      description:
+        'Pay with Card (Mastercard, Visa, Verve & Amex) and Bank Transfer payments via Nomba.',
+      instructions:
+        'Complete payment securely via Nomba inline checkout or hosted checkout page.',
+      enabled: true,
+      isDefault: false,
+      sortOrder: 2,
+      supportedCurrencies: ['NGN', 'USD'],
+    },
   ],
   updatedAt: new Date().toISOString(),
 };
+
+function getGatewayPriorityRank(gateway: PaymentGatewayInfo): number {
+  const id = gateway.id.toLowerCase();
+  if (id === 'bacs' || id === 'bank_transfer' || gateway.type === 'bank_transfer') return 1;
+  if (id === 'nomba' || id.includes('nomba') || gateway.type === 'online-gateway') return 2;
+  return 99;
+}
+
+function sortPaymentGatewaysByPriority(list: PaymentGatewayInfo[]): PaymentGatewayInfo[] {
+  return [...list].sort((a, b) => {
+    if (a.isDefault && !b.isDefault) return -1;
+    if (!a.isDefault && b.isDefault) return 1;
+    return getGatewayPriorityRank(a) - getGatewayPriorityRank(b);
+  });
+}
 
 function clonePaymentConfig(cfg: PaymentConfiguration): PaymentConfiguration {
   return JSON.parse(JSON.stringify(cfg)) as PaymentConfiguration;
@@ -485,7 +500,7 @@ export async function inspectPaymentGateways(): Promise<PaymentGatewayInfo[]> {
           description: bacsParsed?.description || rawDesc,
           instructions: bacsParsed?.instructions || rawInstr || rawDesc,
           enabled: g.enabled,
-          isDefault: isNomba,
+          isDefault: isBacs,
           supportsStoreApi: supportsBlocks,
           requiresServerBridge: isNomba,
           configured: isNomba ? nombaReady || isWooRestConfigured(cfg) || supportsBlocks : true,
@@ -507,13 +522,7 @@ export async function inspectPaymentGateways(): Promise<PaymentGatewayInfo[]> {
         }
       }
 
-      const mapped = Array.from(byId.values()).sort((a, b) => {
-        if (a.isDefault && !b.isDefault) return -1;
-        if (!a.isDefault && b.isDefault) return 1;
-        if (a.id === 'nomba') return -1;
-        if (b.id === 'nomba') return 1;
-        return 0;
-      });
+      const mapped = sortPaymentGatewaysByPriority(Array.from(byId.values()));
       catalogCache.set('payment:gateways', mapped, 1000 * 60 * 5);
       return mapped;
     } catch {
@@ -558,7 +567,7 @@ export async function inspectPaymentGateways(): Promise<PaymentGatewayInfo[]> {
       description: '',
       instructions: '',
       enabled: true,
-      isDefault: isNomba,
+      isDefault: isBacs,
       supportsStoreApi: true,
       requiresServerBridge: isNomba,
       configured: true,
@@ -566,13 +575,7 @@ export async function inspectPaymentGateways(): Promise<PaymentGatewayInfo[]> {
     });
   }
 
-  const fallbackList = Array.from(fallbackById.values()).sort((a, b) => {
-    if (a.isDefault && !b.isDefault) return -1;
-    if (!a.isDefault && b.isDefault) return 1;
-    if (a.id === 'nomba') return -1;
-    if (b.id === 'nomba') return 1;
-    return 0;
-  });
+  const fallbackList = sortPaymentGatewaysByPriority(Array.from(fallbackById.values()));
   catalogCache.set('payment:gateways', fallbackList, 1000 * 60 * 2);
   return fallbackList;
 }

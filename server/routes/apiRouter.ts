@@ -1203,7 +1203,7 @@ export function createApiRouter(): express.Router {
       const result = await initiateOrderPayAction(orderId, {
         customerId: session?.customerId,
         orderKey: orderKey || (typeof req.query.key === 'string' ? req.query.key : undefined),
-        paymentMethod: paymentMethod || 'nomba',
+        paymentMethod: paymentMethod || 'bacs',
       });
       res.json(result);
     } catch (err) {
