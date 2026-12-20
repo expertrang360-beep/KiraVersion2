@@ -13,6 +13,40 @@ export class UpstreamApiError extends Error {
   }
 }
 
+export function isUpstreamConnectivityError(err: unknown): boolean {
+  if (!(err instanceof UpstreamApiError)) return false;
+  return err.code === 'PROXY_ERROR' || err.code === 'NETWORK_ERROR' || err.code === 'TIMEOUT';
+}
+
+const upstreamCircuitBreakers = new Map<string, { openUntil: number; lastCode: string; lastMessage: string }>();
+const CIRCUIT_COOLDOWN_MS = 25000;
+
+function checkCircuitBreaker(target: URL): void {
+  const state = upstreamCircuitBreakers.get(target.origin);
+  if (!state) return;
+  if (Date.now() < state.openUntil) {
+    throw new UpstreamApiError(
+      state.lastMessage || 'The storefront backend is temporarily unreachable.',
+      state.lastCode === 'TIMEOUT' ? 504 : 502,
+      state.lastCode
+    );
+  }
+  upstreamCircuitBreakers.delete(target.origin);
+}
+
+function recordCircuitFailure(target: URL, err: unknown): void {
+  if (!isUpstreamConnectivityError(err) || !(err instanceof UpstreamApiError)) return;
+  upstreamCircuitBreakers.set(target.origin, {
+    openUntil: Date.now() + CIRCUIT_COOLDOWN_MS,
+    lastCode: err.code,
+    lastMessage: err.message,
+  });
+}
+
+function recordCircuitSuccess(target: URL): void {
+  upstreamCircuitBreakers.delete(target.origin);
+}
+
 export function assertSafeExternalUrl(rawUrl: string): URL {
   const parsed = new URL(rawUrl);
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
@@ -54,28 +88,54 @@ function requestViaHttpsProxy(
 ): Promise<SimpleHttpResponse> {
   return new Promise((resolve, reject) => {
     const port = target.port || (target.protocol === 'https:' ? '443' : '80');
+    let settled = false;
+    let activeSocket: import('stream').Duplex | null = null;
+    let activeUpstreamReq: http.ClientRequest | null = null;
+
     const connectReq = http.request({
       host: proxyUrl.hostname,
       port: Number(proxyUrl.port || (proxyUrl.protocol === 'https:' ? 443 : 80)),
       method: 'CONNECT',
       path: `${target.hostname}:${port}`,
+      agent: false,
     });
 
+    const finishReject = (err: UpstreamApiError) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(err);
+    };
+
+    const finishResolve = (res: SimpleHttpResponse) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(res);
+    };
+
     const timer = setTimeout(() => {
+      activeUpstreamReq?.destroy();
+      activeSocket?.destroy();
       connectReq.destroy();
-      reject(new UpstreamApiError('The storefront backend timed out. Please try again.', 504, 'TIMEOUT'));
+      finishReject(new UpstreamApiError('The storefront backend timed out. Please try again.', 504, 'TIMEOUT'));
     }, timeoutMs);
 
     connectReq.on('error', () => {
-      clearTimeout(timer);
-      reject(new UpstreamApiError('Unable to reach the storefront proxy.', 502, 'NETWORK_ERROR'));
+      activeUpstreamReq?.destroy();
+      activeSocket?.destroy();
+      finishReject(new UpstreamApiError('Unable to reach the storefront proxy.', 502, 'NETWORK_ERROR'));
     });
 
     connectReq.on('connect', (connectRes, socket) => {
-      if (connectRes.statusCode !== 200) {
-        clearTimeout(timer);
+      if (settled) {
         socket.destroy();
-        reject(new UpstreamApiError('Proxy connection rejected.', 502, 'PROXY_ERROR'));
+        return;
+      }
+      activeSocket = socket;
+      if (connectRes.statusCode !== 200) {
+        socket.destroy();
+        finishReject(new UpstreamApiError('Proxy connection rejected.', 502, 'PROXY_ERROR'));
         return;
       }
 
@@ -123,7 +183,7 @@ function requestViaHttpsProxy(
             }
           }
           const status = upstreamRes.statusCode || 500;
-          resolve({
+          finishResolve({
             ok: status >= 200 && status < 300,
             status,
             headers: outHeaders,
@@ -162,10 +222,11 @@ function requestViaHttpsProxy(
               },
               onUpstreamResponse
             );
+      activeUpstreamReq = upstreamReq;
 
       upstreamReq.on('error', () => {
-        clearTimeout(timer);
-        reject(new UpstreamApiError('Unable to reach the storefront backend.', 502, 'NETWORK_ERROR'));
+        activeSocket?.destroy();
+        finishReject(new UpstreamApiError('Unable to reach the storefront backend.', 502, 'NETWORK_ERROR'));
       });
 
       if (bodyStr !== undefined) {
@@ -181,9 +242,10 @@ function requestViaHttpsProxy(
 export async function fetchWithTimeout(
   url: string,
   init: RequestInit = {},
-  timeoutMs = 45000
+  timeoutMs = 12000
 ): Promise<SimpleHttpResponse> {
   const target = assertSafeExternalUrl(url);
+  checkCircuitBreaker(target);
   const headers = new Headers(init.headers);
   if (!headers.has('User-Agent')) {
     headers.set('User-Agent', 'WooCommerce-Storefront/1.0');
@@ -194,40 +256,48 @@ export async function fetchWithTimeout(
 
   const proxyUrl = getProxyUrl();
   if (proxyUrl) {
-    const redirectMode = init.redirect || 'follow';
-    if (redirectMode !== 'follow') {
-      return requestViaHttpsProxy(target, proxyUrl, { ...init, headers }, timeoutMs);
-    }
-
-    let currentUrl = target;
-    let currentMethod = (init.method || 'GET').toUpperCase();
-    let currentBody = init.body;
-    const currentHeaders = new Headers(headers);
-
-    for (let hop = 0; hop <= 5; hop++) {
-      const resp = await requestViaHttpsProxy(
-        currentUrl,
-        proxyUrl,
-        { ...init, method: currentMethod, headers: currentHeaders, body: currentBody },
-        timeoutMs
-      );
-      if ([301, 302, 303, 307, 308].includes(resp.status)) {
-        const location = resp.headers.get('location');
-        if (!location || hop === 5) return resp;
-        const nextUrl = assertSafeExternalUrl(new URL(location, currentUrl).toString());
-        if (resp.status === 301 || resp.status === 302 || resp.status === 303) {
-          currentMethod = 'GET';
-          currentBody = undefined;
-          currentHeaders.delete('Content-Type');
-          currentHeaders.delete('Content-Length');
-        }
-        if (nextUrl.origin !== currentUrl.origin) {
-          currentHeaders.delete('Authorization');
-        }
-        currentUrl = nextUrl;
-        continue;
+    try {
+      const redirectMode = init.redirect || 'follow';
+      if (redirectMode !== 'follow') {
+        const resp = await requestViaHttpsProxy(target, proxyUrl, { ...init, headers }, timeoutMs);
+        recordCircuitSuccess(target);
+        return resp;
       }
-      return resp;
+
+      let currentUrl = target;
+      let currentMethod = (init.method || 'GET').toUpperCase();
+      let currentBody = init.body;
+      const currentHeaders = new Headers(headers);
+
+      for (let hop = 0; hop <= 5; hop++) {
+        const resp = await requestViaHttpsProxy(
+          currentUrl,
+          proxyUrl,
+          { ...init, method: currentMethod, headers: currentHeaders, body: currentBody },
+          timeoutMs
+        );
+        recordCircuitSuccess(currentUrl);
+        if ([301, 302, 303, 307, 308].includes(resp.status)) {
+          const location = resp.headers.get('location');
+          if (!location || hop === 5) return resp;
+          const nextUrl = assertSafeExternalUrl(new URL(location, currentUrl).toString());
+          if (resp.status === 301 || resp.status === 302 || resp.status === 303) {
+            currentMethod = 'GET';
+            currentBody = undefined;
+            currentHeaders.delete('Content-Type');
+            currentHeaders.delete('Content-Length');
+          }
+          if (nextUrl.origin !== currentUrl.origin) {
+            currentHeaders.delete('Authorization');
+          }
+          currentUrl = nextUrl;
+          continue;
+        }
+        return resp;
+      }
+    } catch (err) {
+      recordCircuitFailure(target, err);
+      throw err;
     }
   }
 
@@ -247,6 +317,7 @@ export async function fetchWithTimeout(
         : resp.headers.get('set-cookie')
           ? [resp.headers.get('set-cookie') as string]
           : [];
+    recordCircuitSuccess(target);
     return {
       ok: resp.ok,
       status: resp.status,
@@ -257,10 +328,12 @@ export async function fetchWithTimeout(
       buffer: async () => Buffer.from(await resp.arrayBuffer()),
     };
   } catch (err) {
-    if ((err as Error).name === 'AbortError') {
-      throw new UpstreamApiError('The storefront backend timed out. Please try again.', 504, 'TIMEOUT');
-    }
-    throw new UpstreamApiError('Unable to reach the storefront backend.', 502, 'NETWORK_ERROR');
+    const mapped =
+      (err as Error).name === 'AbortError'
+        ? new UpstreamApiError('The storefront backend timed out. Please try again.', 504, 'TIMEOUT')
+        : new UpstreamApiError('Unable to reach the storefront backend.', 502, 'NETWORK_ERROR');
+    recordCircuitFailure(target, mapped);
+    throw mapped;
   } finally {
     clearTimeout(timer);
   }
@@ -454,7 +527,7 @@ export async function wooStoreApiRequest<T>(
       headers,
       body: options.body ? JSON.stringify(options.body) : undefined,
     },
-    options.timeoutMs
+    options.timeoutMs ?? 6500
   );
 
   const nextCartToken = response.headers.get('Cart-Token') || options.cartToken || null;

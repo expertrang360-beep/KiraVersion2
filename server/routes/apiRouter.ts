@@ -178,7 +178,7 @@ export function createApiRouter(): express.Router {
 
     if (cfg.woo.storeUrl) {
       try {
-        const resp = await fetchWithTimeout(`${cfg.woo.storeUrl}/wp-json/wc/store/v1/cart`, {}, 35000);
+        const resp = await fetchWithTimeout(`${cfg.woo.storeUrl}/wp-json/wc/store/v1/cart`, {}, 5000);
         if (resp.ok) {
           reachable = true;
           const json = (await resp.json()) as {

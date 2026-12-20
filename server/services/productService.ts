@@ -591,6 +591,7 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
         try {
           const { data } = await wooStoreApiRequest<StoreApiRawProduct[]>('products', {
             query: { slug: cleanSlug },
+            timeoutMs: 6500,
           });
           if (data && data.length) {
             product = mapStoreApiProduct(data[0]);
@@ -650,7 +651,9 @@ export async function getProductById(id: number): Promise<Product | null> {
 
   if (!product) {
     try {
-      const { data } = await wooStoreApiRequest<StoreApiRawProduct>(`products/${id}`);
+      const { data } = await wooStoreApiRequest<StoreApiRawProduct>(`products/${id}`, {
+        timeoutMs: 6500,
+      });
       if (data) {
         product = mapStoreApiProduct(data);
       }

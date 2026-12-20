@@ -53,7 +53,7 @@ export async function apiRequest<T>(
   }
 
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), options.timeoutMs ?? 55000);
+  const timer = window.setTimeout(() => controller.abort(), options.timeoutMs ?? 20000);
 
   let response: Response;
   try {

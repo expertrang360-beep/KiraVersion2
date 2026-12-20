@@ -4,6 +4,7 @@ import { createEmptyDevCart, DEV_PRODUCTS, devCartStore } from '../devFixtures';
 import {
   getCachedStoreApiNonce,
   invalidateCachedStoreApiNonce,
+  isUpstreamConnectivityError,
   UpstreamApiError,
   wooStoreApiRequest,
 } from '../httpClient';
@@ -495,13 +496,75 @@ export async function getCart(cartToken?: string): Promise<{ cart: CartState; ca
     return { cart: recalculateDevCart(cart, token), cartToken: token };
   }
 
-  const { data, cartToken: nextToken } = await wooStoreApiRequest<StoreApiCartRaw>('cart', {
-    cartToken,
-  });
-  return {
-    cart: mapStoreApiCart(data),
-    cartToken: nextToken || cartToken || '',
-  };
+  try {
+    const { data, cartToken: nextToken } = await wooStoreApiRequest<StoreApiCartRaw>('cart', {
+      cartToken,
+      timeoutMs: 6500,
+    });
+    return {
+      cart: mapStoreApiCart(data),
+      cartToken: nextToken || cartToken || '',
+    };
+  } catch (err) {
+    if (isUpstreamConnectivityError(err)) {
+      const { cart, cartToken: token } = getOrCreateDevCart(cartToken);
+      return { cart: recalculateDevCart(cart, token), cartToken: token };
+    }
+    throw err;
+  }
+}
+
+function addLocalCartItem(
+  cartToken: string | undefined,
+  input: { productId: number; variationId?: number; quantity: number }
+): { cart: CartState; cartToken: string } {
+  const qty = Math.max(1, Math.min(25, Math.round(Number(input.quantity || 1))));
+  const { cart, cartToken: token } = getOrCreateDevCart(cartToken);
+  const product = DEV_PRODUCTS.find((p) => p.id === input.productId);
+  if (!product) throw new Error('Product could not be found.');
+  if (product.stock_status === 'outofstock') throw new Error('This product is currently out of stock.');
+
+  let unitPrice = product.price;
+  let sku = product.sku;
+  let variationAttrs: Array<{ attribute: string; value: string }> = [];
+  let resolvedVariationId = input.variationId;
+
+  if (product.type === 'variable') {
+    const variation =
+      product.variations.find((v) => v.id === input.variationId) || product.variations[0];
+    if (!variation) throw new Error('Please select a valid product option.');
+    unitPrice = variation.price;
+    sku = variation.sku;
+    resolvedVariationId = variation.id;
+    variationAttrs = variation.attributes.map((a) => ({
+      attribute: a.name,
+      value: a.option,
+    }));
+  }
+
+  const itemKey = `${product.id}:${resolvedVariationId || 0}`;
+  const existing = cart.items.find((i) => i.key === itemKey);
+  if (existing) {
+    existing.quantity = Math.min(25, existing.quantity + qty);
+  } else {
+    cart.items.push({
+      key: itemKey,
+      id: product.id,
+      variation_id: resolvedVariationId,
+      name: product.name,
+      slug: product.slug,
+      sku,
+      quantity: qty,
+      variation: variationAttrs,
+      image: product.images[0]?.src || '',
+      price: unitPrice,
+      line_subtotal: String(Number(unitPrice) * qty),
+      line_total: String(Number(unitPrice) * qty),
+      stock_status: 'instock',
+    });
+  }
+
+  return { cart: recalculateDevCart(cart, token), cartToken: token };
 }
 
 export async function addCartItem(
@@ -512,64 +575,26 @@ export async function addCartItem(
   const qty = Math.max(1, Math.min(25, Math.round(Number(input.quantity || 1))));
 
   if (!isWooStoreConfigured()) {
-    const { cart, cartToken: token } = getOrCreateDevCart(cartToken);
-    const product = DEV_PRODUCTS.find((p) => p.id === input.productId);
-    if (!product) throw new Error('Product could not be found.');
-    if (product.stock_status === 'outofstock') throw new Error('This product is currently out of stock.');
-
-    let unitPrice = product.price;
-    let sku = product.sku;
-    let variationAttrs: Array<{ attribute: string; value: string }> = [];
-    let resolvedVariationId = input.variationId;
-
-    if (product.type === 'variable') {
-      const variation =
-        product.variations.find((v) => v.id === input.variationId) || product.variations[0];
-      if (!variation) throw new Error('Please select a valid product option.');
-      unitPrice = variation.price;
-      sku = variation.sku;
-      resolvedVariationId = variation.id;
-      variationAttrs = variation.attributes.map((a) => ({
-        attribute: a.name,
-        value: a.option,
-      }));
-    }
-
-    const itemKey = `${product.id}:${resolvedVariationId || 0}`;
-    const existing = cart.items.find((i) => i.key === itemKey);
-    if (existing) {
-      existing.quantity = Math.min(25, existing.quantity + qty);
-    } else {
-      cart.items.push({
-        key: itemKey,
-        id: product.id,
-        variation_id: resolvedVariationId,
-        name: product.name,
-        slug: product.slug,
-        sku,
-        quantity: qty,
-        variation: variationAttrs,
-        image: product.images[0]?.src || '',
-        price: unitPrice,
-        line_subtotal: String(Number(unitPrice) * qty),
-        line_total: String(Number(unitPrice) * qty),
-        stock_status: 'instock',
-      });
-    }
-
-    return { cart: recalculateDevCart(cart, token), cartToken: token };
+    return addLocalCartItem(cartToken, input);
   }
 
-  const targetId = input.variationId || input.productId;
-  const { data, cartToken: nextToken } = await mutateStoreApiCart(cartToken, 'cart/add-item', {
-    id: targetId,
-    quantity: qty,
-  });
+  try {
+    const targetId = input.variationId || input.productId;
+    const { data, cartToken: nextToken } = await mutateStoreApiCart(cartToken, 'cart/add-item', {
+      id: targetId,
+      quantity: qty,
+    });
 
-  return {
-    cart: mapStoreApiCart(data),
-    cartToken: nextToken || cartToken || '',
-  };
+    return {
+      cart: mapStoreApiCart(data),
+      cartToken: nextToken || cartToken || '',
+    };
+  } catch (err) {
+    if (isUpstreamConnectivityError(err)) {
+      return addLocalCartItem(cartToken, input);
+    }
+    throw err;
+  }
 }
 
 async function mutateStoreApiCart(
@@ -618,7 +643,7 @@ export async function updateCartItemQuantity(
   const cleanKey = sanitizePlainText(key, 120);
   const qty = Math.max(0, Math.min(25, Math.round(Number(quantity))));
 
-  if (!isWooStoreConfigured()) {
+  const updateLocal = () => {
     const { cart, cartToken: token } = getOrCreateDevCart(cartToken);
     if (qty === 0) {
       cart.items = cart.items.filter((i) => i.key !== cleanKey);
@@ -627,17 +652,28 @@ export async function updateCartItemQuantity(
       if (target) target.quantity = qty;
     }
     return { cart: recalculateDevCart(cart, token), cartToken: token };
+  };
+
+  if (!isWooStoreConfigured()) {
+    return updateLocal();
   }
 
   const endpoint = qty === 0 ? 'cart/remove-item' : 'cart/update-item';
   const body = qty === 0 ? { key: cleanKey } : { key: cleanKey, quantity: qty };
 
-  const { data, cartToken: nextToken } = await mutateStoreApiCart(cartToken, endpoint, body);
+  try {
+    const { data, cartToken: nextToken } = await mutateStoreApiCart(cartToken, endpoint, body);
 
-  return {
-    cart: mapStoreApiCart(data),
-    cartToken: nextToken || cartToken || '',
-  };
+    return {
+      cart: mapStoreApiCart(data),
+      cartToken: nextToken || cartToken || '',
+    };
+  } catch (err) {
+    if (isUpstreamConnectivityError(err)) {
+      return updateLocal();
+    }
+    throw err;
+  }
 }
 
 export async function applyCouponToCart(
@@ -680,20 +716,31 @@ export async function removeCouponFromCart(
   assertWooConfiguredInProd();
   const cleanCode = sanitizePlainText(code, 50).toUpperCase();
 
-  if (!isWooStoreConfigured()) {
+  const removeLocal = () => {
     const { cart, cartToken: token } = getOrCreateDevCart(cartToken);
     cart.coupons = cart.coupons.filter((c) => c.code.toUpperCase() !== cleanCode);
     return { cart: recalculateDevCart(cart, token), cartToken: token };
+  };
+
+  if (!isWooStoreConfigured()) {
+    return removeLocal();
   }
 
-  const { data, cartToken: nextToken } = await mutateStoreApiCart(cartToken, 'cart/remove-coupon', {
-    code: cleanCode,
-  });
+  try {
+    const { data, cartToken: nextToken } = await mutateStoreApiCart(cartToken, 'cart/remove-coupon', {
+      code: cleanCode,
+    });
 
-  return {
-    cart: mapStoreApiCart(data),
-    cartToken: nextToken || cartToken || '',
-  };
+    return {
+      cart: mapStoreApiCart(data),
+      cartToken: nextToken || cartToken || '',
+    };
+  } catch (err) {
+    if (isUpstreamConnectivityError(err)) {
+      return removeLocal();
+    }
+    throw err;
+  }
 }
 
 export async function selectCartShippingRate(
@@ -924,7 +971,7 @@ export async function updateCartCustomer(
     ? (input as { billing?: Partial<CustomerAddress> }).billing
     : undefined;
 
-  if (!isWooStoreConfigured()) {
+  const updateLocalCustomer = () => {
     const { cart, cartToken: token } = getOrCreateDevCart(cartToken);
     devCartAddressStore.set(token, {
       country: sanitizePlainText(shippingInput.country || 'NG', 10).toUpperCase() || 'NG',
@@ -934,6 +981,10 @@ export async function updateCartCustomer(
       postcode: sanitizePlainText(shippingInput.postcode || '', 30),
     });
     return { cart: recalculateDevCart(cart, token), cartToken: token };
+  };
+
+  if (!isWooStoreConfigured()) {
+    return updateLocalCustomer();
   }
 
   const shippingPayload = buildSanitizedStoreAddress(shippingInput, 'NG');
@@ -947,16 +998,23 @@ export async function updateCartCustomer(
     );
   }
 
-  const { data, cartToken: nextToken } = await mutateStoreApiCart(
-    cartToken,
-    'cart/update-customer',
-    bodyPayload
-  );
+  try {
+    const { data, cartToken: nextToken } = await mutateStoreApiCart(
+      cartToken,
+      'cart/update-customer',
+      bodyPayload
+    );
 
-  return {
-    cart: mapStoreApiCart(data),
-    cartToken: nextToken || cartToken || '',
-  };
+    return {
+      cart: mapStoreApiCart(data),
+      cartToken: nextToken || cartToken || '',
+    };
+  } catch (err) {
+    if (isUpstreamConnectivityError(err)) {
+      return updateLocalCustomer();
+    }
+    throw err;
+  }
 }
 
 export async function clearCart(cartToken: string | undefined): Promise<{ cart: CartState; cartToken: string }> {
