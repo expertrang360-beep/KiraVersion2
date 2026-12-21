@@ -344,7 +344,7 @@ function getDevProductList(
   search: string,
   categorySlug: string
 ): ProductListResult {
-  let items = [...DEV_PRODUCTS];
+  let items = DEV_PRODUCTS.map(applyProductOverride);
   const searchLower = search.toLowerCase();
   if (categorySlug) {
     items = items.filter((p) => p.categories.some((c) => c.slug === categorySlug));
@@ -362,14 +362,57 @@ function getDevProductList(
 
   // If a specific filter produced 0 items in dev fixtures, fall back to all items so user is never stranded with an empty screen
   if (items.length === 0 && (categorySlug || params.featured || params.inStockOnly)) {
-    items = [...DEV_PRODUCTS];
+    items = DEV_PRODUCTS.map(applyProductOverride);
   }
+
+  const sortMode = params.sort || 'featured';
+  const parseTime = (p: Product) => {
+    const t = p.date_created ? Date.parse(p.date_created) : NaN;
+    return Number.isFinite(t) ? t : 0;
+  };
+  const parsePrice = (p: Product) => {
+    const n = Number(p.price || p.regular_price || 0);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  items.sort((a, b) => {
+    switch (sortMode) {
+      case 'price-desc':
+        return parsePrice(b) - parsePrice(a) || b.id - a.id;
+      case 'price-asc':
+        return parsePrice(a) - parsePrice(b) || a.id - b.id;
+      case 'newest': {
+        const diff = parseTime(b) - parseTime(a);
+        return diff !== 0 ? diff : b.id - a.id;
+      }
+      case 'rating':
+        return (
+          (Number(b.average_rating) || 0) - (Number(a.average_rating) || 0) ||
+          (b.rating_count || 0) - (a.rating_count || 0) ||
+          b.id - a.id
+        );
+      case 'bestselling':
+        return (
+          (b.total_sales || 0) - (a.total_sales || 0) ||
+          (b.rating_count || 0) - (a.rating_count || 0) ||
+          Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
+          b.id - a.id
+        );
+      case 'featured':
+      default:
+        return (
+          Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
+          (b.rating_count || 0) - (a.rating_count || 0) ||
+          b.id - a.id
+        );
+    }
+  });
 
   const total = items.length;
   const totalPages = Math.max(1, Math.ceil(total / perPage));
   const start = (page - 1) * perPage;
   return {
-    products: items.slice(start, start + perPage).map(applyProductOverride),
+    products: items.slice(start, start + perPage),
     total,
     totalPages,
     page,

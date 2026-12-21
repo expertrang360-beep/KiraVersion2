@@ -7,17 +7,44 @@ import { cachedApiFetch, getCacheEntry, seedProductCache } from '../lib/clientCa
 import { applyPageSeo, buildCollectionJsonLd } from '../lib/seo';
 import type { Product, ProductCategory } from '../types/commerce';
 
+type ShopSort = 'featured' | 'newest' | 'bestselling' | 'price-asc' | 'price-desc' | 'rating';
+
+const VALID_SORTS: readonly ShopSort[] = [
+  'featured',
+  'newest',
+  'bestselling',
+  'price-asc',
+  'price-desc',
+  'rating',
+];
+
+function parseSortParam(pathOrSearch: string): ShopSort {
+  try {
+    const queryIndex = pathOrSearch.indexOf('?');
+    const searchStr = queryIndex >= 0 ? pathOrSearch.slice(queryIndex) : pathOrSearch;
+    const raw = new URLSearchParams(searchStr).get('sort');
+    if (raw && (VALID_SORTS as readonly string[]).includes(raw)) {
+      return raw as ShopSort;
+    }
+  } catch {
+    // ignore malformed URL
+  }
+  return 'featured';
+}
+
 interface ShopPageProps {
   categorySlug?: string;
   initialSearch?: string;
 }
 
 export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
-  const { categories, navigate, compareIds, currency, recentlyViewedIds } = useStore();
+  const { categories, currentPath, navigate, compareIds, currency, recentlyViewedIds } = useStore();
 
   const [search, setSearch] = useState(initialSearch || '');
   const [selectedCategory, setSelectedCategory] = useState(categorySlug || '');
-  const [sort, setSort] = useState<'featured' | 'newest' | 'bestselling' | 'price-asc' | 'price-desc' | 'rating'>('featured');
+  const [sort, setSort] = useState<ShopSort>(() =>
+    parseSortParam(currentPath || (typeof window !== 'undefined' ? window.location.search : ''))
+  );
   const [inStockOnly, setInStockOnly] = useState(false);
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -42,6 +69,12 @@ export function ShopPage({ categorySlug, initialSearch }: ShopPageProps) {
     setSearch(initialSearch || '');
     setPage(1);
   }, [initialSearch]);
+
+  useEffect(() => {
+    const nextSort = parseSortParam(currentPath);
+    setSort((prev) => (prev === nextSort ? prev : nextSort));
+    setPage(1);
+  }, [currentPath]);
 
   useEffect(() => {
     const siteUrl = (import.meta.env.VITE_SITE_URL as string | undefined) || window.location.origin;

@@ -37,13 +37,45 @@ function getCategoryIcon(slug: string, name: string) {
   return Sparkles;
 }
 
+const TRENDING_CACHE_KEY = 'home:products:trending:v2';
+const NEW_ARRIVALS_CACHE_KEY = 'home:products:newest:v2';
+const FEATURED_CACHE_KEY = 'home:products:featured-highvalue:v2';
+
+function sortByPriceDesc(items: Product[]): Product[] {
+  return [...items].sort((a, b) => {
+    const priceB = Number(b.price || b.regular_price || 0);
+    const priceA = Number(a.price || a.regular_price || 0);
+    const numB = Number.isFinite(priceB) ? priceB : 0;
+    const numA = Number.isFinite(priceA) ? priceA : 0;
+    return numB - numA || b.id - a.id;
+  });
+}
+
 export function HomePage() {
   const { navigate, categories, categoriesLoading } = useStore();
   const [showAllCategories, setShowAllCategories] = useState(false);
-  const [activeTab, setActiveTab] = useState<'bestselling' | 'newest' | 'featured'>('bestselling');
-  const [products, setProducts] = useState<Product[]>(
-    () => getCacheEntry<{ products: Product[] }>('home:products:bestselling')?.data?.products || []
+
+  const [trendingProducts, setTrendingProducts] = useState<Product[]>(
+    () => getCacheEntry<{ products: Product[] }>(TRENDING_CACHE_KEY)?.data?.products?.slice(0, 12) || []
   );
+  const [newArrivalProducts, setNewArrivalProducts] = useState<Product[]>(
+    () => getCacheEntry<{ products: Product[] }>(NEW_ARRIVALS_CACHE_KEY)?.data?.products?.slice(0, 10) || []
+  );
+  const [featuredProducts, setFeaturedProducts] = useState<Product[]>(() => {
+    const cached = getCacheEntry<{ products: Product[] }>(FEATURED_CACHE_KEY)?.data?.products || [];
+    return sortByPriceDesc(cached).slice(0, 12);
+  });
+
+  const [trendingLoading, setTrendingLoading] = useState(
+    () => !getCacheEntry<{ products: Product[] }>(TRENDING_CACHE_KEY)?.data?.products?.length
+  );
+  const [newArrivalsLoading, setNewArrivalsLoading] = useState(
+    () => !getCacheEntry<{ products: Product[] }>(NEW_ARRIVALS_CACHE_KEY)?.data?.products?.length
+  );
+  const [featuredLoading, setFeaturedLoading] = useState(
+    () => !getCacheEntry<{ products: Product[] }>(FEATURED_CACHE_KEY)?.data?.products?.length
+  );
+
   const [reviews, setReviews] = useState<ProductReview[]>(
     () =>
       (getCacheEntry<{ reviews: ProductReview[] }>('home:verified-reviews:v2')?.data?.reviews || [])
@@ -51,9 +83,6 @@ export function HomePage() {
   );
   const [reviewsLoading, setReviewsLoading] = useState(
     () => !getCacheEntry<{ reviews: ProductReview[] }>('home:verified-reviews:v2')?.data?.reviews
-  );
-  const [loading, setLoading] = useState(
-    () => !getCacheEntry<{ products: Product[] }>('home:products:bestselling')?.data?.products?.length
   );
 
   const whatsappNumber = (import.meta.env.VITE_WHATSAPP_NUMBER as string | undefined) || '+2347036535661';
@@ -73,63 +102,102 @@ export function HomePage() {
 
   useEffect(() => {
     let cancelled = false;
-    const cacheKey = `home:products:${activeTab}`;
-    const existing = getCacheEntry<{ products: Product[] }>(cacheKey);
-    if (existing?.data?.products?.length) {
-      setProducts(existing.data.products);
-      seedProductCache(existing.data.products);
-      setLoading(false);
-    } else {
-      setLoading(true);
-    }
 
-    const query =
-      activeTab === 'featured'
-        ? '/api/products?featured=true&perPage=12'
-        : `/api/products?sort=${activeTab}&perPage=12`;
+    const loadShelf = async (options: {
+      cacheKey: string;
+      url: string;
+      limit: number;
+      transform?: (items: Product[]) => Product[];
+      setItems: (items: Product[]) => void;
+      setBusy: (busy: boolean) => void;
+    }) => {
+      const { cacheKey, url, limit, transform, setItems, setBusy } = options;
+      const normalize = (raw: Product[]) => {
+        const next = transform ? transform(raw) : raw;
+        return next.slice(0, limit);
+      };
 
-    cachedApiFetch<{ products: Product[] }>(cacheKey, query, {
-      ttlMs: 1000 * 60 * 10,
-      onUpdate: (fresh) => {
+      const existing = getCacheEntry<{ products: Product[] }>(cacheKey);
+      if (existing?.data?.products?.length) {
+        const list = normalize(existing.data.products);
+        setItems(list);
+        seedProductCache(list);
+        setBusy(false);
+      } else {
+        setBusy(true);
+      }
+
+      try {
+        const res = await cachedApiFetch<{ products: Product[] }>(cacheKey, url, {
+          ttlMs: 1000 * 60 * 10,
+          onUpdate: (fresh) => {
+            if (cancelled) return;
+            const list = normalize(fresh.products || []);
+            if (list.length > 0) {
+              seedProductCache(list);
+              setItems(list);
+            }
+          },
+        });
         if (cancelled) return;
-        const list = fresh.products || [];
-        if (list.length > 0) {
-          seedProductCache(list);
-          setProducts(list);
-        }
-      },
-    })
-      .then(async (res) => {
-        if (cancelled) return;
-        let list = res.products || [];
+        let list = normalize(res.products || []);
         if (list.length === 0) {
-          const fallback = await apiRequest<{ products: Product[] }>('/api/products?perPage=12').catch(() => null);
+          const fallback = await apiRequest<{ products: Product[] }>(
+            `/api/products?perPage=${limit}`
+          ).catch(() => null);
           if (fallback?.products?.length) {
-            list = fallback.products;
+            list = normalize(fallback.products);
           }
         }
-        if (list.length > 0) {
+        if (!cancelled && list.length > 0) {
           seedProductCache(list);
-          setProducts(list);
+          setItems(list);
         }
-      })
-      .catch(async () => {
+      } catch {
         if (!cancelled && !existing?.data?.products?.length) {
-          const fallback = await apiRequest<{ products: Product[] }>('/api/products?perPage=12').catch(() => null);
+          const fallback = await apiRequest<{ products: Product[] }>(
+            `/api/products?perPage=${limit}`
+          ).catch(() => null);
           if (!cancelled && fallback?.products?.length) {
-            setProducts(fallback.products);
-            seedProductCache(fallback.products);
+            const list = normalize(fallback.products);
+            seedProductCache(list);
+            setItems(list);
           }
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      } finally {
+        if (!cancelled) setBusy(false);
+      }
+    };
+
+    void Promise.all([
+      loadShelf({
+        cacheKey: TRENDING_CACHE_KEY,
+        url: '/api/products?sort=bestselling&perPage=12',
+        limit: 12,
+        setItems: setTrendingProducts,
+        setBusy: setTrendingLoading,
+      }),
+      loadShelf({
+        cacheKey: NEW_ARRIVALS_CACHE_KEY,
+        url: '/api/products?sort=newest&perPage=10',
+        limit: 10,
+        setItems: setNewArrivalProducts,
+        setBusy: setNewArrivalsLoading,
+      }),
+      loadShelf({
+        cacheKey: FEATURED_CACHE_KEY,
+        url: '/api/products?sort=price-desc&perPage=12',
+        limit: 12,
+        transform: sortByPriceDesc,
+        setItems: setFeaturedProducts,
+        setBusy: setFeaturedLoading,
+      }),
+    ]);
 
     return () => {
       cancelled = true;
     };
-  }, [activeTab]);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -363,89 +431,117 @@ export function HomePage() {
         );
       })()}
 
-      {/* Two-Column Product Display */}
-      <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-[#E2E8F0] dark:border-[#25344D]">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 mb-10">
-          <div>
-            <p className="text-xs uppercase tracking-[0.16em] text-[#526075] dark:text-[#94A3B8]">
-              The Collection
-            </p>
-            <h2 className="mt-1 font-display text-3xl sm:text-4xl text-[#172337] dark:text-[#F8FAFC]">
-              Targeted Daily Formulations
-            </h2>
-          </div>
-
-          <div className="inline-flex items-center gap-1 p-1 bg-[#F4F7FC] dark:bg-[#131C2E] rounded-lg self-start sm:self-auto">
-            {(
-              [
-                { id: 'bestselling', label: 'Bestsellers' },
-                { id: 'newest', label: 'New Arrivals' },
-                { id: 'featured', label: 'Featured' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-3.5 py-2 text-xs font-medium rounded-md whitespace-nowrap transition-colors ${
-                  activeTab === tab.id
-                    ? 'bg-white dark:bg-[#172337] text-[#172337] dark:text-[#F8FAFC] shadow-xs'
-                    : 'text-[#526075] dark:text-[#94A3B8] hover:text-[#172337] dark:hover:text-[#F8FAFC]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
-            {[1, 2, 3, 4, 5, 6].map((n) => (
-              <div key={n} className="space-y-3 animate-pulse">
-                <div className="aspect-[4/3] bg-[#F4F7FC] dark:bg-[#131C2E] rounded-lg" />
-                <div className="h-4 w-2/3 bg-[#F4F7FC] dark:bg-[#131C2E] rounded" />
-                <div className="h-4 w-1/3 bg-[#F4F7FC] dark:bg-[#131C2E] rounded" />
-              </div>
-            ))}
-          </div>
-        ) : products.length > 0 ? (
-          <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-        ) : (
-          <div className="py-12 text-center bg-[#F4F7FC]/40 dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-8">
-            <p className="font-display text-xl text-[#172337] dark:text-[#F8FAFC]">
-              Formulations are currently syncing
-            </p>
-            <p className="mt-2 text-sm text-[#526075] dark:text-[#94A3B8]">
-              Browse the catalog or refresh to view latest formulations.
-            </p>
-            <div className="mt-5 flex items-center justify-center gap-3">
-              <a
-                href="/shop"
-                onClick={(e) => go(e, '/shop')}
-                className="px-5 py-2.5 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium rounded-md"
-              >
-                Browse All Formulations
-              </a>
+      {/* Ordered Product Shelves: Trending → New Arrivals → Featured */}
+      {(
+        [
+          {
+            id: 'trending',
+            eyebrow: 'Most Popular',
+            title: 'Trending',
+            products: trendingProducts,
+            loading: trendingLoading,
+            skeletonCount: 12,
+            gridClass: 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6',
+            viewMoreHref: '/shop?sort=bestselling',
+            viewMoreLabel: 'View More Trending',
+          },
+          {
+            id: 'new-arrivals',
+            eyebrow: 'Just Published',
+            title: 'New Arrivals',
+            products: newArrivalProducts,
+            loading: newArrivalsLoading,
+            skeletonCount: 10,
+            gridClass: 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5',
+            viewMoreHref: '/shop?sort=newest',
+            viewMoreLabel: 'View More New Arrivals',
+          },
+          {
+            id: 'featured',
+            eyebrow: 'Highest-Valued Formulations',
+            title: 'Featured',
+            products: featuredProducts,
+            loading: featuredLoading,
+            skeletonCount: 12,
+            gridClass: 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6',
+            viewMoreHref: '/shop?sort=price-desc',
+            viewMoreLabel: 'View More Featured',
+          },
+        ] as const
+      ).map((section) => (
+        <section
+          key={section.id}
+          id={section.id}
+          className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-[#E2E8F0] dark:border-[#25344D]"
+        >
+          <div className="flex items-end justify-between gap-4 mb-9">
+            <div>
+              <p className="text-xs uppercase tracking-[0.16em] text-[#526075] dark:text-[#94A3B8]">
+                {section.eyebrow}
+              </p>
+              <h2 className="mt-1 font-display text-3xl sm:text-4xl text-[#172337] dark:text-[#F8FAFC]">
+                {section.title}
+              </h2>
             </div>
-          </div>
-        )}
 
-        <div className="mt-12 text-center">
-          <a
-            href="/shop"
-            onClick={(e) => go(e, '/shop')}
-            className="inline-flex items-center gap-2 px-6 py-3 border border-[#172337] dark:border-[#F8FAFC] text-[#172337] dark:text-[#F8FAFC] text-sm font-medium rounded-md hover:bg-[#172337] hover:text-[#FFFFFF] dark:hover:bg-[#F8FAFC] dark:hover:text-[#0B111D] transition-colors"
-          >
-            <span>Explore Full Catalog</span>
-            <ArrowRight className="w-4 h-4" />
-          </a>
-        </div>
-      </section>
+            <a
+              href={section.viewMoreHref}
+              onClick={(e) => go(e, section.viewMoreHref)}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#172337] dark:text-[#F8FAFC] border-b border-[#E2E8F0] dark:border-[#25344D] hover:border-[#2370F4] dark:hover:border-[#60A5FA] hover:text-[#2370F4] dark:hover:text-[#60A5FA] pb-0.5 whitespace-nowrap shrink-0 transition-colors"
+            >
+              <span>View More</span>
+              <ArrowRight className="w-4 h-4" />
+            </a>
+          </div>
+
+          {section.loading ? (
+            <div className={section.gridClass}>
+              {Array.from({ length: section.skeletonCount }).map((_, idx) => (
+                <div key={idx} className="space-y-3 animate-pulse">
+                  <div className="aspect-[4/3] bg-[#F4F7FC] dark:bg-[#131C2E] rounded-lg" />
+                  <div className="h-4 w-3/4 bg-[#F4F7FC] dark:bg-[#131C2E] rounded" />
+                  <div className="h-4 w-1/2 bg-[#F4F7FC] dark:bg-[#131C2E] rounded" />
+                </div>
+              ))}
+            </div>
+          ) : section.products.length > 0 ? (
+            <div className={section.gridClass}>
+              {section.products.map((product) => (
+                <ProductCard key={product.id} product={product} compact />
+              ))}
+            </div>
+          ) : (
+            <div className="py-12 text-center bg-[#F4F7FC]/40 dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-xl p-8">
+              <p className="font-display text-xl text-[#172337] dark:text-[#F8FAFC]">
+                Formulations are currently syncing
+              </p>
+              <p className="mt-2 text-sm text-[#526075] dark:text-[#94A3B8]">
+                Browse the catalog to view the latest {section.title.toLowerCase()} products.
+              </p>
+              <div className="mt-5 flex items-center justify-center gap-3">
+                <a
+                  href={section.viewMoreHref}
+                  onClick={(e) => go(e, section.viewMoreHref)}
+                  className="px-5 py-2.5 bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D] text-xs font-medium rounded-md"
+                >
+                  {section.viewMoreLabel}
+                </a>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-10 text-center">
+            <a
+              href={section.viewMoreHref}
+              onClick={(e) => go(e, section.viewMoreHref)}
+              className="inline-flex items-center gap-2 px-6 py-3 border border-[#172337] dark:border-[#F8FAFC] text-[#172337] dark:text-[#F8FAFC] text-sm font-medium rounded-md hover:bg-[#172337] hover:text-[#FFFFFF] dark:hover:bg-[#F8FAFC] dark:hover:text-[#0B111D] transition-colors"
+            >
+              <span>{section.viewMoreLabel}</span>
+              <ArrowRight className="w-4 h-4" />
+            </a>
+          </div>
+        </section>
+      ))}
 
       {/* Brand Story & Skincare Routine for West African Climate */}
       <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-[#E2E8F0] dark:border-[#25344D]">

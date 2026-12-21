@@ -6,9 +6,10 @@ import { SmartImage } from './SmartImage';
 
 interface ProductCardProps {
   product: Product;
+  compact?: boolean;
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, compact = false }: ProductCardProps) {
   const {
     openProductModal,
     addToCart,
@@ -60,7 +61,7 @@ export function ProductCard({ product }: ProductCardProps) {
     <article
       onMouseEnter={handlePrefetch}
       onFocus={handlePrefetch}
-      className="group flex flex-col min-w-0"
+      className="group flex flex-col min-w-0 h-full"
     >
       <div className="relative aspect-[4/3] w-full bg-[#F4F7FC] dark:bg-[#131C2E] overflow-hidden rounded-lg">
         <a
@@ -76,21 +77,21 @@ export function ProductCard({ product }: ProductCardProps) {
         </a>
 
         {discountPercent !== null ? (
-          <div className="absolute top-2 left-2 sm:top-3 sm:left-3 bg-[#EF4444] text-white text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded shadow-xs tracking-wider uppercase tabular-nums">
+          <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 bg-[#EF4444] text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-xs tracking-wider uppercase tabular-nums">
             {discountPercent}% OFF
           </div>
         ) : product.on_sale ? (
-          <div className="absolute top-2 left-2 sm:top-3 sm:left-3 bg-[#EF4444] text-white text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded shadow-xs tracking-wider uppercase">
+          <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 bg-[#EF4444] text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-xs tracking-wider uppercase">
             SALE
           </div>
         ) : null}
 
-        <div className="absolute top-2 right-2 sm:top-3 sm:right-3 flex items-center gap-1 sm:gap-1.5">
+        <div className={`absolute top-2 right-2 flex items-center gap-1 ${compact ? '' : 'sm:top-3 sm:right-3 sm:gap-1.5'}`}>
           <button
             type="button"
             onClick={() => toggleCompare(product.id)}
             aria-label={isCompared ? `Remove ${product.name} from comparison` : `Compare ${product.name}`}
-            className={`w-8 h-8 sm:w-9 sm:h-9 rounded-md flex items-center justify-center transition-colors ${
+            className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors ${compact ? '' : 'sm:w-9 sm:h-9'} ${
               isCompared
                 ? 'bg-[#172337] dark:bg-[#F8FAFC] text-[#FFFFFF] dark:text-[#0B111D]'
                 : 'bg-[#FFFFFF]/90 dark:bg-[#0B111D]/85 text-[#172337] dark:text-[#F8FAFC] hover:bg-white dark:hover:bg-[#172337]'
@@ -102,7 +103,7 @@ export function ProductCard({ product }: ProductCardProps) {
             type="button"
             onClick={() => toggleWishlist(product.id)}
             aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
-            className={`w-8 h-8 sm:w-9 sm:h-9 rounded-md flex items-center justify-center transition-colors ${
+            className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors ${compact ? '' : 'sm:w-9 sm:h-9'} ${
               isWishlisted
                 ? 'bg-[#2370F4] dark:bg-[#60A5FA] text-[#FFFFFF] dark:text-[#0B111D]'
                 : 'bg-[#FFFFFF]/90 dark:bg-[#0B111D]/85 text-[#172337] dark:text-[#F8FAFC] hover:bg-white dark:hover:bg-[#172337]'
@@ -117,10 +118,10 @@ export function ProductCard({ product }: ProductCardProps) {
         </div>
       </div>
 
-      <div className="pt-3 sm:pt-4 flex-1 flex flex-col justify-between gap-2.5 sm:gap-3">
+      <div className={`${compact ? 'pt-2.5 gap-2' : 'pt-3 sm:pt-4 gap-2.5 sm:gap-3'} flex-1 flex flex-col justify-between`}>
         <div className="min-w-0">
           {/* Unboxed clean metadata with typographic separator */}
-          <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs tracking-wide uppercase text-[#526075] dark:text-[#94A3B8] truncate">
+          <div className={`flex items-center gap-1.5 uppercase text-[#526075] dark:text-[#94A3B8] truncate tracking-wide ${compact ? 'text-[10px]' : 'sm:gap-2 text-[11px] sm:text-xs'}`}>
             <span className="truncate">{primaryCategory}</span>
             <span aria-hidden="true" className="shrink-0">·</span>
             <span
@@ -136,7 +137,7 @@ export function ProductCard({ product }: ProductCardProps) {
             </span>
           </div>
 
-          <h3 className="mt-1 sm:mt-1.5 font-sans text-sm sm:text-base font-medium text-[#172337] dark:text-[#F8FAFC] leading-snug line-clamp-2">
+          <h3 className={`mt-1 font-sans font-medium text-[#172337] dark:text-[#F8FAFC] leading-snug line-clamp-2 ${compact ? 'text-xs sm:text-sm' : 'sm:mt-1.5 text-sm sm:text-base'}`}>
             <a
               href={`/product/${product.slug}`}
               onClick={handleOpenProduct}
@@ -146,14 +147,22 @@ export function ProductCard({ product }: ProductCardProps) {
             </a>
           </h3>
 
-          <p className="hidden sm:line-clamp-2 mt-1 text-sm text-[#526075] dark:text-[#94A3B8] leading-relaxed">
-            {product.short_description}
-          </p>
+          {!compact && (
+            <p className="hidden sm:line-clamp-2 mt-1 text-sm text-[#526075] dark:text-[#94A3B8] leading-relaxed">
+              {product.short_description}
+            </p>
+          )}
         </div>
 
-        <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 border-t border-[#E2E8F0] dark:border-[#25344D]">
+        <div
+          className={`pt-2 border-t border-[#E2E8F0] dark:border-[#25344D] ${
+            compact
+              ? 'flex flex-col gap-2'
+              : 'flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3'
+          }`}
+        >
           <div className="flex items-baseline gap-1.5 sm:gap-2 tabular-nums min-w-0">
-            <span className="text-sm sm:text-[15px] font-semibold text-[#172337] dark:text-[#F8FAFC] truncate">
+            <span className={`${compact ? 'text-sm' : 'text-sm sm:text-[15px]'} font-semibold text-[#172337] dark:text-[#F8FAFC] truncate`}>
               {formatPrice(product.price)}
             </span>
             {product.on_sale && product.regular_price && (
@@ -167,13 +176,13 @@ export function ProductCard({ product }: ProductCardProps) {
             type="button"
             disabled={isOutOfStock}
             onClick={handleQuickAdd}
-            className={`w-full sm:w-auto px-3.5 py-2 text-[11px] sm:text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors shadow-xs ${
+            className={`${compact ? 'w-full py-2 px-2.5 text-[11px]' : 'w-full sm:w-auto px-3.5 py-2 text-[11px] sm:text-xs'} font-semibold rounded-md flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors shadow-xs ${
               isOutOfStock
                 ? 'bg-[#F4F7FC] dark:bg-[#131C2E] text-[#526075] dark:text-[#94A3B8] cursor-not-allowed'
                 : 'bg-[#2370F4] hover:bg-[#1B5CD1] text-white active:scale-[0.98]'
             }`}
           >
-            <ShoppingBag className="w-3.5 h-3.5" />
+            <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
             <span>
               {isOutOfStock
                 ? 'Sold Out'
