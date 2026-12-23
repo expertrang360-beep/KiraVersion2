@@ -61,7 +61,7 @@ export function ProductCard({ product, compact = false }: ProductCardProps) {
     <article
       onMouseEnter={handlePrefetch}
       onFocus={handlePrefetch}
-      className="group flex flex-col min-w-0 h-full"
+      className="group flex flex-col min-w-0 h-full transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5"
     >
       <div className="relative aspect-[4/3] w-full bg-[#F4F7FC] dark:bg-[#131C2E] overflow-hidden rounded-lg">
         <a

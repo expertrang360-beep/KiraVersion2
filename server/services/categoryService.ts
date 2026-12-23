@@ -9,6 +9,7 @@ import { DEV_CATEGORIES } from '../devFixtures';
 import { wooRestRequest, wooStoreApiRequest } from '../httpClient';
 import { sanitizePlainText, stripHtmlToText } from '../security';
 import type { ProductCategory } from '../../src/types/commerce';
+import { isCategoryHidden } from './categoryVisibilityService';
 
 interface WooRawCategory {
   id: number;
@@ -96,16 +97,31 @@ async function enrichMissingCategoryImages(
 
 let inflightCategories: Promise<ProductCategory[]> | null = null;
 
-export async function listCategories(): Promise<ProductCategory[]> {
+function filterVisibleCategories(
+  categories: ProductCategory[],
+  includeHidden?: boolean
+): ProductCategory[] {
+  if (includeHidden) return categories;
+  return categories.filter((c) => !isCategoryHidden(c));
+}
+
+export async function listCategories(options?: {
+  includeHidden?: boolean;
+}): Promise<ProductCategory[]> {
   assertWooConfiguredInProd();
   if (!isWooStoreConfigured()) {
-    return DEV_CATEGORIES;
+    return filterVisibleCategories(DEV_CATEGORIES, options?.includeHidden);
   }
 
   const cached = catalogCache.get<ProductCategory[]>('categories:all');
-  if (cached && cached.length > 0) return cached;
+  if (cached && cached.length > 0) {
+    return filterVisibleCategories(cached, options?.includeHidden);
+  }
 
-  if (inflightCategories) return inflightCategories;
+  if (inflightCategories) {
+    const all = await inflightCategories;
+    return filterVisibleCategories(all, options?.includeHidden);
+  }
 
   inflightCategories = (async () => {
     try {
@@ -163,12 +179,16 @@ export async function listCategories(): Promise<ProductCategory[]> {
     }
   })();
 
-  return inflightCategories;
+  const all = await inflightCategories;
+  return filterVisibleCategories(all, options?.includeHidden);
 }
 
-export async function getCategoryBySlug(slug: string): Promise<ProductCategory | null> {
+export async function getCategoryBySlug(
+  slug: string,
+  options?: { includeHidden?: boolean }
+): Promise<ProductCategory | null> {
   const cleanSlug = sanitizePlainText(slug, 120);
   if (!cleanSlug) return null;
-  const all = await listCategories();
+  const all = await listCategories({ includeHidden: options?.includeHidden });
   return all.find((c) => c.slug === cleanSlug) || null;
 }

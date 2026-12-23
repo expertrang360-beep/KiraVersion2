@@ -10,6 +10,7 @@ import type {
 } from '../../src/types/commerce';
 import { getPopularTrackedQueries } from './analyticsService';
 import { listCategories } from './categoryService';
+import { filterHiddenCategoryProducts, isCategoryHidden } from './categoryVisibilityService';
 import { listProducts } from './productService';
 import { resolveSeoBaseUrl } from './seoService';
 
@@ -196,14 +197,16 @@ export async function suggestCatalogSearch(
 ): Promise<SearchSuggestionResponse> {
   const cleanQuery = sanitizePlainText(rawQuery, 120).trim();
   const index = await getCatalogSearchIndex();
-  const popularQueries = getPopularSearchSuggestions(index.categories);
+  const visibleCategories = index.categories.filter((c) => !isCategoryHidden(c));
+  const visibleProducts = filterHiddenCategoryProducts(index.products);
+  const popularQueries = getPopularSearchSuggestions(visibleCategories);
 
   if (!cleanQuery || cleanQuery.length < 2) {
     return {
       query: cleanQuery,
       totalMatched: 0,
       products: [],
-      categories: index.categories.slice(0, 4).map((c) => ({
+      categories: visibleCategories.slice(0, 4).map((c) => ({
         id: c.id,
         name: c.name,
         slug: c.slug,
@@ -216,7 +219,7 @@ export async function suggestCatalogSearch(
   const queryLower = cleanQuery.toLowerCase();
   const tokens = tokenize(cleanQuery);
 
-  let scoredProducts = index.products
+  let scoredProducts = visibleProducts
     .map((p) => ({ product: p, score: scoreProduct(p, queryLower, tokens) }))
     .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score);
@@ -225,7 +228,7 @@ export async function suggestCatalogSearch(
   if (scoredProducts.length === 0 && isWooStoreConfigured()) {
     try {
       const liveRes = await listProducts({ search: cleanQuery, perPage: limit });
-      scoredProducts = liveRes.products.map((p, i) => ({
+      scoredProducts = filterHiddenCategoryProducts(liveRes.products).map((p, i) => ({
         product: p,
         score: 50 - i,
       }));
@@ -234,7 +237,7 @@ export async function suggestCatalogSearch(
     }
   }
 
-  const matchedCategories = index.categories
+  const matchedCategories = visibleCategories
     .filter((c) => {
       const hay = `${c.name} ${c.slug} ${c.description}`.toLowerCase();
       return hay.includes(queryLower) || tokens.some((t) => hay.includes(t));

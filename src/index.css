@@ -63,11 +63,202 @@
   font-variant-numeric: tabular-nums;
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 34s linear infinite;
+  will-change: transform;
+}
+
+.marquee-wrapper:hover .marquee-track,
+.marquee-wrapper:focus-within .marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes hero-ken-burns {
+  0% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.hero-ken-burns {
+  animation: hero-ken-burns 6.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform;
+}
+
+@keyframes slide-progress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.slide-progress-fill {
+  transform-origin: left center;
+  animation: slide-progress var(--slide-duration, 6000ms) linear forwards;
+  will-change: transform;
+}
+
+.slide-progress-paused {
+  animation-play-state: paused;
+}
+
+@keyframes christmas-sway-slow {
+  0%, 100% {
+    transform: rotate(-1.6deg);
+  }
+  50% {
+    transform: rotate(1.8deg);
+  }
+}
+
+.christmas-sway-slow {
+  animation: christmas-sway-slow 6s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes christmas-bloom {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.035) rotate(1.4deg);
+  }
+}
+
+.christmas-bloom {
+  animation: christmas-bloom 5.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes christmas-bell-sway-left {
+  0%, 100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes christmas-bell-sway-right {
+  0%, 100% {
+    transform: rotate(4deg);
+  }
+  50% {
+    transform: rotate(-6deg);
+  }
+}
+
+.christmas-bell-sway-left {
+  animation: christmas-bell-sway-left 3.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.christmas-bell-sway-right {
+  animation: christmas-bell-sway-right 4.1s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes christmas-bell-ring-left {
+  0% { transform: rotate(0deg); }
+  15% { transform: rotate(-18deg); }
+  30% { transform: rotate(14deg); }
+  45% { transform: rotate(-10deg); }
+  62% { transform: rotate(7deg); }
+  78% { transform: rotate(-4deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes christmas-bell-ring-right {
+  0% { transform: rotate(0deg); }
+  15% { transform: rotate(18deg); }
+  30% { transform: rotate(-14deg); }
+  45% { transform: rotate(10deg); }
+  62% { transform: rotate(-7deg); }
+  78% { transform: rotate(4deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.christmas-bell-ring-left {
+  animation: christmas-bell-ring-left 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform;
+}
+
+.christmas-bell-ring-right {
+  animation: christmas-bell-ring-right 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform;
+}
+
+@keyframes christmas-particle-fall {
+  0% {
+    transform: translate3d(0, -10px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.78;
+  }
+  85% {
+    opacity: 0.52;
+  }
+  100% {
+    transform: translate3d(28px, 102vh, 0) rotate(220deg);
+    opacity: 0;
+  }
+}
+
+.christmas-particle {
+  animation: christmas-particle-fall linear infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .marquee-track,
+  .christmas-sway-slow,
+  .christmas-bloom,
+  .christmas-bell-sway-left,
+  .christmas-bell-sway-right,
+  .christmas-bell-ring-left,
+  .christmas-bell-ring-right,
+  .christmas-particle {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .christmas-particle {
+    display: none !important;
+  }
+
+  .hero-ken-burns {
+    animation: none !important;
+    transform: scale(1) !important;
   }
 }

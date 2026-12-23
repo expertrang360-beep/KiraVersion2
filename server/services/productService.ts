@@ -10,6 +10,12 @@ import { UpstreamApiError, wooRestRequest, wooStoreApiRequest } from '../httpCli
 import { sanitizeHtmlContent, sanitizePlainText, stripHtmlToText } from '../security';
 import type { Product, ProductAttribute, ProductVariation } from '../../src/types/commerce';
 import { getCategoryBySlug } from './categoryService';
+import {
+  filterHiddenCategoryProducts,
+  hasHiddenCategories,
+  isCategoryHidden,
+  isProductInHiddenCategory,
+} from './categoryVisibilityService';
 import { getProductVariations } from './variationService';
 
 export interface ProductQueryParams {
@@ -22,6 +28,7 @@ export interface ProductQueryParams {
   minPrice?: number;
   maxPrice?: number;
   inStockOnly?: boolean;
+  includeHiddenCategories?: boolean;
 }
 
 export interface ProductListResult {
@@ -337,6 +344,25 @@ function applyProductOverride(p: Product): Product {
 const inflightProductLists = new Map<string, Promise<ProductListResult>>();
 const inflightProductDetails = new Map<string, Promise<Product | null>>();
 
+function applyListVisibility(
+  res: ProductListResult,
+  includeHidden?: boolean
+): ProductListResult {
+  const overridden = res.products.map(applyProductOverride);
+  if (includeHidden || !hasHiddenCategories()) {
+    return { ...res, products: overridden };
+  }
+  const filtered = filterHiddenCategoryProducts(overridden);
+  const removed = overridden.length - filtered.length;
+  const nextTotal = removed > 0 ? Math.max(filtered.length, res.total - removed) : res.total;
+  return {
+    ...res,
+    products: filtered,
+    total: nextTotal,
+    totalPages: Math.max(1, Math.ceil(nextTotal / Math.max(1, res.perPage))),
+  };
+}
+
 function getDevProductList(
   params: ProductQueryParams,
   page: number,
@@ -344,6 +370,17 @@ function getDevProductList(
   search: string,
   categorySlug: string
 ): ProductListResult {
+  if (!params.includeHiddenCategories && categorySlug && isCategoryHidden({ slug: categorySlug })) {
+    return {
+      products: [],
+      total: 0,
+      totalPages: 1,
+      page,
+      perPage,
+      isDevFixture: true,
+    };
+  }
+
   let items = DEV_PRODUCTS.map(applyProductOverride);
   const searchLower = search.toLowerCase();
   if (categorySlug) {
@@ -363,6 +400,11 @@ function getDevProductList(
   // If a specific filter produced 0 items in dev fixtures, fall back to all items so user is never stranded with an empty screen
   if (items.length === 0 && (categorySlug || params.featured || params.inStockOnly)) {
     items = DEV_PRODUCTS.map(applyProductOverride);
+  }
+
+  // Always enforce holiday category pauses after any fallback so paused products never leak back in
+  if (!params.includeHiddenCategories) {
+    items = filterHiddenCategoryProducts(items);
   }
 
   const sortMode = params.sort || 'featured';
@@ -436,7 +478,20 @@ export async function listProducts(params: ProductQueryParams = {}): Promise<Pro
 
   let categoryId: number | undefined;
   if (categorySlug) {
-    const cat = await getCategoryBySlug(categorySlug);
+    const cat = await getCategoryBySlug(categorySlug, { includeHidden: true });
+    if (
+      !params.includeHiddenCategories &&
+      ((cat && isCategoryHidden(cat)) || (!cat && isCategoryHidden({ slug: categorySlug })))
+    ) {
+      return {
+        products: [],
+        total: 0,
+        totalPages: 1,
+        page,
+        perPage,
+        isDevFixture: false,
+      };
+    }
     if (cat) {
       categoryId = cat.id;
     }
@@ -476,16 +531,14 @@ export async function listProducts(params: ProductQueryParams = {}): Promise<Pro
 
   const staleEntry = catalogCache.getStale<ProductListResult>(cacheKey);
   if (staleEntry?.fresh) {
-    return {
-      ...staleEntry.value,
-      products: staleEntry.value.products.map(applyProductOverride),
-    };
+    return applyListVisibility(staleEntry.value, params.includeHiddenCategories);
   }
 
   const existingInflight = inflightProductLists.get(cacheKey);
   if (existingInflight) {
-    if (staleEntry) return staleEntry.value;
-    return existingInflight;
+    if (staleEntry) return applyListVisibility(staleEntry.value, params.includeHiddenCategories);
+    const res = await existingInflight;
+    return applyListVisibility(res, params.includeHiddenCategories);
   }
 
   const promise = (async (): Promise<ProductListResult> => {
@@ -590,25 +643,35 @@ export async function listProducts(params: ProductQueryParams = {}): Promise<Pro
   })();
 
   inflightProductLists.set(cacheKey, promise);
-  return promise;
+  const res = await promise;
+  return applyListVisibility(res, params.includeHiddenCategories);
 }
 
-export async function getProductBySlug(slug: string): Promise<Product | null> {
+export async function getProductBySlug(
+  slug: string,
+  options?: { includeHidden?: boolean }
+): Promise<Product | null> {
   assertWooConfiguredInProd();
   const cleanSlug = sanitizePlainText(slug, 220);
   if (!cleanSlug) return null;
 
+  const filterSingle = (p: Product | null): Product | null => {
+    if (!p) return null;
+    if (!options?.includeHidden && isProductInHiddenCategory(p)) return null;
+    return applyProductOverride(p);
+  };
+
   if (!isWooStoreConfigured()) {
-    const devFound = DEV_PRODUCTS.find((p) => p.slug === cleanSlug);
-    return devFound ? applyProductOverride(devFound) : null;
+    const devFound = DEV_PRODUCTS.find((p) => p.slug === cleanSlug) || null;
+    return filterSingle(devFound);
   }
 
   const cacheKey = `products:slug:${cleanSlug}`;
   const cached = catalogCache.get<Product>(cacheKey);
-  if (cached) return applyProductOverride(cached);
+  if (cached) return filterSingle(cached);
 
   const inflight = inflightProductDetails.get(cacheKey);
-  if (inflight) return inflight;
+  if (inflight) return filterSingle(await inflight);
 
   const task = (async (): Promise<Product | null> => {
     try {
@@ -662,21 +725,30 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
   })();
 
   inflightProductDetails.set(cacheKey, task);
-  return task;
+  return filterSingle(await task);
 }
 
-export async function getProductById(id: number): Promise<Product | null> {
+export async function getProductById(
+  id: number,
+  options?: { includeHidden?: boolean }
+): Promise<Product | null> {
   assertWooConfiguredInProd();
   if (!id || Number.isNaN(id)) return null;
 
+  const filterSingle = (p: Product | null): Product | null => {
+    if (!p) return null;
+    if (!options?.includeHidden && isProductInHiddenCategory(p)) return null;
+    return applyProductOverride(p);
+  };
+
   if (!isWooStoreConfigured()) {
-    const devFound = DEV_PRODUCTS.find((p) => p.id === id);
-    return devFound ? applyProductOverride(devFound) : null;
+    const devFound = DEV_PRODUCTS.find((p) => p.id === id) || null;
+    return filterSingle(devFound);
   }
 
   const cacheKey = `products:id:${id}`;
   const cached = catalogCache.get<Product>(cacheKey);
-  if (cached) return applyProductOverride(cached);
+  if (cached) return filterSingle(cached);
 
   let product: Product | null = null;
 
@@ -715,17 +787,19 @@ export async function getProductById(id: number): Promise<Product | null> {
   if (product) {
     catalogCache.set(cacheKey, product, 1000 * 60 * 10);
   }
-  return product;
+  return filterSingle(product);
 }
 
 export async function getRelatedProducts(product: Product): Promise<Product[]> {
   if (!isWooStoreConfigured()) {
-    return DEV_PRODUCTS.filter((p) => product.related_ids.includes(p.id)).slice(0, 3);
+    return filterHiddenCategoryProducts(
+      DEV_PRODUCTS.filter((p) => product.related_ids.includes(p.id))
+    ).slice(0, 3);
   }
 
   const cacheKey = `products:related:${product.id}`;
   const cached = catalogCache.get<Product[]>(cacheKey);
-  if (cached) return cached;
+  if (cached) return filterHiddenCategoryProducts(cached);
 
   const targetIds = product.related_ids.slice(0, 4);
   if (targetIds.length) {
@@ -735,7 +809,7 @@ export async function getRelatedProducts(product: Product): Promise<Product[]> {
     if (cachedMatches.length >= Math.min(3, targetIds.length)) {
       const sliced = cachedMatches.slice(0, 3);
       catalogCache.set(cacheKey, sliced, 1000 * 60 * 15);
-      return sliced;
+      return filterHiddenCategoryProducts(sliced);
     }
   }
 
@@ -755,7 +829,7 @@ export async function getRelatedProducts(product: Product): Promise<Product[]> {
         }
       }
       catalogCache.set(cacheKey, mapped, 1000 * 60 * 15);
-      return mapped;
+      return filterHiddenCategoryProducts(mapped);
     } catch {
       // fallback below
     }
@@ -764,12 +838,17 @@ export async function getRelatedProducts(product: Product): Promise<Product[]> {
   const categorySlug = product.categories[0]?.slug;
   if (!categorySlug) return [];
   const res = await listProducts({ category: categorySlug, perPage: 4 });
-  const related = res.products.filter((p) => p.id !== product.id).slice(0, 3);
+  const related = filterHiddenCategoryProducts(
+    res.products.filter((p) => p.id !== product.id)
+  ).slice(0, 3);
   catalogCache.set(cacheKey, related, 1000 * 60 * 15);
   return related;
 }
 
-export async function getProductsByIds(rawIds: number[]): Promise<Product[]> {
+export async function getProductsByIds(
+  rawIds: number[],
+  options?: { includeHidden?: boolean }
+): Promise<Product[]> {
   assertWooConfiguredInProd();
   const cleanIds = Array.from(
     new Set(rawIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))
@@ -777,13 +856,18 @@ export async function getProductsByIds(rawIds: number[]): Promise<Product[]> {
 
   if (!cleanIds.length) return [];
 
+  const applyVisibility = (list: Product[]) => {
+    const overridden = list.map(applyProductOverride);
+    return options?.includeHidden ? overridden : filterHiddenCategoryProducts(overridden);
+  };
+
   if (!isWooStoreConfigured()) {
-    return DEV_PRODUCTS.filter((p) => cleanIds.includes(p.id));
+    return applyVisibility(DEV_PRODUCTS.filter((p) => cleanIds.includes(p.id)));
   }
 
   const cacheKey = `products:ids:${cleanIds.slice().sort((a, b) => a - b).join(',')}`;
   const cached = catalogCache.get<Product[]>(cacheKey);
-  if (cached) return cached;
+  if (cached) return applyVisibility(cached);
 
   let products: Product[] = [];
   if (isWooRestConfigured()) {
@@ -802,12 +886,14 @@ export async function getProductsByIds(rawIds: number[]): Promise<Product[]> {
   }
 
   if (!products.length) {
-    const resolved = await Promise.all(cleanIds.map((id) => getProductById(id).catch(() => null)));
+    const resolved = await Promise.all(
+      cleanIds.map((id) => getProductById(id, { includeHidden: true }).catch(() => null))
+    );
     products = resolved.filter((p): p is Product => Boolean(p));
   }
 
   catalogCache.set(cacheKey, products, 1000 * 60 * 10);
-  return products.map(applyProductOverride);
+  return applyVisibility(products);
 }
 
 export async function updateAdminProduct(
@@ -820,7 +906,7 @@ export async function updateAdminProduct(
     throw new UpstreamApiError('Invalid product identifier.', 400, 'VALIDATION_ERROR');
   }
 
-  const existing = await getProductById(cleanId);
+  const existing = await getProductById(cleanId, { includeHidden: true });
   if (!existing) {
     throw new UpstreamApiError('Product not found.', 404, 'PRODUCT_NOT_FOUND');
   }

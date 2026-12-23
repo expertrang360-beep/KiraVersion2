@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Globe, Heart, Menu, Moon, Search, ShoppingBag, Sun, User, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useStore } from '../context/StoreContext';
 import { apiRequest } from '../lib/apiClient';
 import type { CurrencyCode, SearchSuggestionResponse } from '../types/commerce';
@@ -24,6 +25,8 @@ export function Navbar() {
   } = useStore();
 
   const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [bannerPaused, setBannerPaused] = useState(false);
+  const [bannerIdx, setBannerIdx] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -31,6 +34,22 @@ export function Navbar() {
   const [suggestLoading, setSuggestLoading] = useState(false);
   const [activeSuggestIdx, setActiveSuggestIdx] = useState(-1);
   const searchPanelRef = useRef<HTMLDivElement>(null);
+
+  const announcements = [
+    'Season’s Greetings · Shop Curated Christmas Skincare Sets & Gift Bundles',
+    'Kira Secret Skincare · Lagos Dispatch, Nationwide & Diaspora Delivery',
+    '100% Original Formulations · Whitening Big Sets, Glow Oils & Serums',
+    'Flexible Checkout · Direct Bank Transfer & Nomba Instant Payment',
+    'Need Gift Advice? WhatsApp Skincare Concierge: +234 703 653 5661',
+  ];
+
+  useEffect(() => {
+    if (bannerDismissed || bannerPaused) return;
+    const timer = window.setInterval(() => {
+      setBannerIdx((prev) => (prev + 1) % announcements.length);
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [bannerDismissed, bannerPaused, announcements.length]);
 
   useEffect(() => {
     if (!mobileMenuOpen && !searchOpen) return;
@@ -128,15 +147,30 @@ export function Navbar() {
   return (
     <>
       {!bannerDismissed && (
-        <div className="bg-[#2370F4] text-white text-[11px] sm:text-xs py-1.5 px-3 sm:px-4 flex items-center justify-between gap-2 sm:gap-4 font-medium overflow-hidden">
+        <div
+          onMouseEnter={() => setBannerPaused(true)}
+          onMouseLeave={() => setBannerPaused(false)}
+          className="bg-[#2370F4] text-white text-[11px] sm:text-xs py-1.5 px-3 sm:px-4 flex items-center justify-between gap-2 sm:gap-4 font-medium overflow-hidden min-h-[34px]"
+        >
           <div className="hidden lg:flex items-center gap-4 text-white/90 shrink-0">
             <span>Welcome to Our Store!</span>
             <span aria-hidden="true" className="opacity-60">|</span>
             <span>Tel: +234 703 653 5661</span>
           </div>
-          <p className="min-w-0 flex-1 text-center tracking-wide truncate">
-            Kira Secret Skincare · Quality Cosmetics · Lagos Dispatch, Nationwide &amp; Diaspora Delivery
-          </p>
+          <div className="min-w-0 flex-1 h-5 relative overflow-hidden flex items-center justify-center">
+            <AnimatePresence mode="wait">
+              <motion.p
+                key={bannerIdx}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                className="text-center tracking-wide truncate max-w-full"
+              >
+                {announcements[bannerIdx]}
+              </motion.p>
+            </AnimatePresence>
+          </div>
           <div className="flex items-center gap-3 shrink-0">
             <span className="hidden sm:inline text-white/90">Email: Kirasecretskincare@gmail.com</span>
             <button

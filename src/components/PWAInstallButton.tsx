@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Download, Share, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
-export const PWAInstallButton: React.FC<{ variant?: 'compact' | 'footer' }> = ({
+export const PWAInstallButton: React.FC<{ variant?: 'compact' | 'footer' | 'dark-footer' }> = ({
   variant = 'compact',
 }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -12,6 +12,13 @@ export const PWAInstallButton: React.FC<{ variant?: 'compact' | 'footer' }> = ({
     return null;
   }
 
+  const buttonClass =
+    variant === 'dark-footer'
+      ? 'inline-flex items-center gap-1.5 h-9 px-3 bg-white/5 border border-white/15 rounded-md text-xs font-medium text-slate-200 hover:border-[#60A5FA] hover:text-white transition-colors whitespace-nowrap'
+      : variant === 'footer'
+        ? 'inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA] transition-colors whitespace-nowrap'
+        : 'hidden sm:inline-flex items-center gap-1.5 h-9 px-2.5 border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA] transition-colors whitespace-nowrap';
+
   if (isInstallable) {
     return (
       <button
@@ -19,11 +26,7 @@ export const PWAInstallButton: React.FC<{ variant?: 'compact' | 'footer' }> = ({
         onClick={() => {
           void install();
         }}
-        className={
-          variant === 'footer'
-            ? 'inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA] transition-colors whitespace-nowrap'
-            : 'hidden sm:inline-flex items-center gap-1.5 h-9 px-2.5 border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA] transition-colors whitespace-nowrap'
-        }
+        className={buttonClass}
       >
         <Download className="w-3.5 h-3.5" />
         <span>Install App</span>
@@ -37,11 +40,7 @@ export const PWAInstallButton: React.FC<{ variant?: 'compact' | 'footer' }> = ({
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className={
-            variant === 'footer'
-              ? 'inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-[#172337] border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA] transition-colors whitespace-nowrap'
-              : 'hidden sm:inline-flex items-center gap-1.5 h-9 px-2.5 border border-[#E2E8F0] dark:border-[#25344D] rounded-md text-xs font-medium text-[#172337] dark:text-[#F8FAFC] hover:border-[#2370F4] dark:hover:border-[#60A5FA] transition-colors whitespace-nowrap'
-          }
+          className={buttonClass}
         >
           <Share className="w-3.5 h-3.5" />
           <span>Install App</span>

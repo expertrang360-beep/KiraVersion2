@@ -4,9 +4,11 @@
  */
 
 import { lazy, Suspense, useEffect } from 'react';
+import { MotionConfig } from 'motion/react';
 import { CartDrawer } from './components/CartDrawer';
 import { FloatingCurrencySwitcher } from './components/FloatingCurrencySwitcher';
 import { Footer } from './components/Footer';
+import { BackToTopButton } from './components/MotionPrimitives';
 import { Navbar } from './components/Navbar';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { OrderModal } from './components/OrderModal';
@@ -236,6 +238,7 @@ function StorefrontRouter() {
       <OrderModal />
       <OfflineIndicator />
       <FloatingCurrencySwitcher />
+      <BackToTopButton />
       <WhatsAppConcierge />
 
       {toastMessage && (
@@ -253,8 +256,10 @@ function StorefrontRouter() {
 
 export default function App() {
   return (
-    <StoreProvider>
-      <StorefrontRouter />
-    </StoreProvider>
+    <MotionConfig reducedMotion="user">
+      <StoreProvider>
+        <StorefrontRouter />
+      </StoreProvider>
+    </MotionConfig>
   );
 }

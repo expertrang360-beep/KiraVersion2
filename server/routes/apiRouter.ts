@@ -31,6 +31,14 @@ import {
   updateCartItemQuantity,
 } from '../services/cartService';
 import { getCategoryBySlug, listCategories } from '../services/categoryService';
+import {
+  bulkSetCategoryVisibility,
+  getCategoryVisibilityState,
+  isCategoryHidden,
+  isProductInHiddenCategory,
+  setCategoryVisibility,
+  updateCategoryPauseNote,
+} from '../services/categoryVisibilityService';
 import { submitCheckoutOrder } from '../services/checkoutService';
 import { validateCouponCode } from '../services/couponService';
 import {
@@ -71,6 +79,7 @@ import {
   verifyAndSettleNombaTransaction,
 } from '../services/paymentService';
 import {
+  getProductById,
   getProductBySlug,
   getProductsByIds,
   getRelatedProducts,
@@ -473,6 +482,14 @@ export function createApiRouter(): express.Router {
       const cleanQuantity = Math.max(1, Math.min(50, Math.round(Number(quantity || 1))));
       if (!Number.isInteger(cleanProductId) || cleanProductId <= 0) {
         res.status(400).json({ error: 'Invalid product identifier.', code: 'VALIDATION_ERROR' });
+        return;
+      }
+      const productToAdd = await getProductById(cleanProductId, { includeHidden: true }).catch(() => null);
+      if (productToAdd && isProductInHiddenCategory(productToAdd)) {
+        res.status(409).json({
+          error: getCategoryVisibilityState().reasonNote,
+          code: 'CATEGORY_PAUSED',
+        });
         return;
       }
       const result = await addCartItem(token, {
@@ -943,6 +960,109 @@ export function createApiRouter(): express.Router {
     }
   });
 
+  const buildAdminCategoriesResponse = async () => {
+    const all = await listCategories({ includeHidden: true });
+    const state = getCategoryVisibilityState();
+    const managed = all.map((c) => ({
+      ...c,
+      visible: !isCategoryHidden(c),
+    }));
+    const visibleCount = managed.filter((c) => c.visible).length;
+    return {
+      categories: managed,
+      totalCount: managed.length,
+      visibleCount,
+      hiddenCount: managed.length - visibleCount,
+      reasonNote: state.reasonNote,
+      updatedAt: state.updatedAt,
+    };
+  };
+
+  router.get('/admin/categories', async (req, res) => {
+    try {
+      if (!verifyAdminTokenFromRequest(req)) {
+        res.status(401).json({ error: 'Admin verification required.' });
+        return;
+      }
+      res.json(await buildAdminCategoriesResponse());
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.patch('/admin/categories/visibility', async (req, res) => {
+    try {
+      if (!verifyAdminTokenFromRequest(req)) {
+        res.status(401).json({ error: 'Admin verification required.' });
+        return;
+      }
+      const { slug, id, visible } = (req.body || {}) as {
+        slug?: unknown;
+        id?: unknown;
+        visible?: unknown;
+      };
+      if (typeof slug !== 'string' || !slug.trim() || typeof visible !== 'boolean') {
+        res.status(400).json({ error: 'Valid category slug and visible boolean are required.' });
+        return;
+      }
+      setCategoryVisibility({
+        slug,
+        id: id !== undefined ? Number(id) : undefined,
+        visible,
+      });
+      res.json(await buildAdminCategoriesResponse());
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.patch('/admin/categories/bulk-visibility', async (req, res) => {
+    try {
+      if (!verifyAdminTokenFromRequest(req)) {
+        res.status(401).json({ error: 'Admin verification required.' });
+        return;
+      }
+      const { categories, visible } = (req.body || {}) as {
+        categories?: unknown;
+        visible?: unknown;
+      };
+      if (!Array.isArray(categories) || typeof visible !== 'boolean') {
+        res.status(400).json({ error: 'Categories array and visible boolean are required.' });
+        return;
+      }
+      const validItems = categories
+        .filter((item): item is { slug: string; id?: number } =>
+          Boolean(item && typeof item === 'object' && typeof (item as { slug?: unknown }).slug === 'string')
+        )
+        .map((item) => ({
+          slug: item.slug,
+          id: item.id !== undefined ? Number(item.id) : undefined,
+        }));
+      bulkSetCategoryVisibility(validItems, visible);
+      res.json(await buildAdminCategoriesResponse());
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  router.patch('/admin/categories/note', async (req, res) => {
+    try {
+      if (!verifyAdminTokenFromRequest(req)) {
+        res.status(401).json({ error: 'Admin verification required.' });
+        return;
+      }
+      const { reasonNote } = (req.body || {}) as { reasonNote?: unknown };
+      if (typeof reasonNote !== 'string') {
+        res.status(400).json({ error: 'Notice message must be text.' });
+        return;
+      }
+      const updated = updateCategoryPauseNote(reasonNote);
+      res.json({ reasonNote: updated.reasonNote, updatedAt: updated.updatedAt });
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
   router.get('/admin/products', async (req, res) => {
     try {
       if (!verifyAdminTokenFromRequest(req)) {
@@ -954,6 +1074,7 @@ export function createApiRouter(): express.Router {
         perPage: req.query.perPage ? Number(req.query.perPage) : 48,
         search: typeof req.query.search === 'string' ? req.query.search : undefined,
         category: typeof req.query.category === 'string' ? req.query.category : undefined,
+        includeHiddenCategories: true,
       });
       res.json({ ...result, wooRestConfigured: isWooRestConfigured() });
     } catch (err) {
@@ -1105,6 +1226,25 @@ export function createApiRouter(): express.Router {
         selectedShippingRateId,
         currency,
       } = req.body;
+
+      // Reject checkout if any item in the customer's bag belongs to a switched-off category
+      const currentCart = await getCart(token).catch(() => null);
+      if (currentCart?.cart?.items?.length) {
+        const checked = await Promise.all(
+          currentCart.cart.items.map(async (item) => {
+            const prod = await getProductById(item.id, { includeHidden: true }).catch(() => null);
+            return prod && isProductInHiddenCategory(prod) ? item.name : null;
+          })
+        );
+        const blockedNames = Array.from(new Set(checked.filter((n): n is string => Boolean(n))));
+        if (blockedNames.length > 0) {
+          res.status(409).json({
+            error: `Some items in your bag are unavailable right now: ${blockedNames.join(', ')}. ${getCategoryVisibilityState().reasonNote}`,
+            code: 'CATEGORY_PAUSED',
+          });
+          return;
+        }
+      }
 
       const checkoutResult = await submitCheckoutOrder({
         cartToken: token,

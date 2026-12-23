@@ -148,6 +148,7 @@ interface StoreContextValue {
   authLoading: boolean;
   categories: ProductCategory[];
   categoriesLoading: boolean;
+  refreshCategories: () => Promise<void>;
   wishlistIds: number[];
   compareIds: number[];
   health: IntegrationHealthStatus | null;
@@ -496,13 +497,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     cachedApiFetch<{ categories: ProductCategory[] }>('catalog:categories', '/api/categories', {
       ttlMs: 1000 * 60 * 15,
       onUpdate: (res) => {
-        if (Array.isArray(res.categories) && res.categories.length > 0) {
+        if (Array.isArray(res.categories)) {
           setCategories(res.categories);
         }
       },
     })
       .then((res) => {
-        if (Array.isArray(res.categories) && res.categories.length > 0) {
+        if (Array.isArray(res.categories)) {
           setCategories(res.categories);
         }
       })
@@ -988,6 +989,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     showToast('You have been signed out');
   }, [showToast]);
 
+  const refreshCategories = useCallback(async () => {
+    try {
+      const res = await apiRequest<{ categories: ProductCategory[] }>('/api/categories');
+      if (Array.isArray(res.categories)) {
+        setCategories(res.categories);
+      }
+    } catch {
+      // ignore transient error
+    }
+  }, []);
+
   return (
     <StoreContext.Provider
       value={{
@@ -1023,6 +1035,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         authLoading,
         categories,
         categoriesLoading,
+        refreshCategories,
         wishlistIds,
         compareIds,
         health,

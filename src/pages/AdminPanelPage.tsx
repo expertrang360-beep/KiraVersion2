@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { AdminAnalyticsTab } from '../components/admin/AdminAnalyticsTab';
+import { AdminCategoriesPanel } from '../components/admin/AdminCategoriesPanel';
 import { AdminPaymentsTab } from '../components/admin/AdminPaymentsTab';
 import { AdminReviewOutreachPanel } from '../components/admin/AdminReviewOutreachPanel';
 import { AdminShippingTab } from '../components/admin/AdminShippingTab';
@@ -117,7 +118,7 @@ const TAB_ITEMS: Array<{
     id: 'catalog',
     label: 'Catalog & Stock',
     heading: 'Catalog & Inventory',
-    subtitle: 'Adjust NGN base pricing, sale pricing, stock levels, and featured formulations.',
+    subtitle: 'Switch product categories ON/OFF for festive breaks, and adjust pricing, stock levels, and featured formulations.',
     icon: Package,
   },
   {
@@ -235,6 +236,7 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
   const [savingOrder, setSavingOrder] = useState(false);
 
   // Catalog
+  const [catalogSubTab, setCatalogSubTab] = useState<'categories' | 'products'>('categories');
   const [products, setProducts] = useState<Product[]>([]);
   const [productsLoading, setProductsLoading] = useState(false);
   const [wooRestConfigured, setWooRestConfigured] = useState(false);
@@ -1157,11 +1159,40 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
           {/* CATALOG & INVENTORY TAB */}
           {activeTab === 'catalog' && (
             <div className="space-y-5">
-              <div className="bg-[#F4F7FC] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg px-4 py-3 text-xs text-[#526075] dark:text-[#94A3B8]">
-                {wooRestConfigured
-                  ? 'WooCommerce REST API keys are active: price, stock, and featured edits sync directly to WooCommerce and clear server cache.'
-                  : 'WooCommerce Store API bridge mode: edits take effect immediately as storefront runtime overrides and refresh the client cache.'}
+              <div className="inline-flex items-center gap-1 p-1 bg-[#F4F7FC] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg">
+                <button
+                  type="button"
+                  onClick={() => setCatalogSubTab('categories')}
+                  className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                    catalogSubTab === 'categories'
+                      ? 'bg-white dark:bg-[#172337] text-[#172337] dark:text-[#F8FAFC] shadow-xs'
+                      : 'text-[#526075] dark:text-[#94A3B8] hover:text-[#172337] dark:hover:text-[#F8FAFC]'
+                  }`}
+                >
+                  Category Visibility (ON / OFF)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCatalogSubTab('products')}
+                  className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                    catalogSubTab === 'products'
+                      ? 'bg-white dark:bg-[#172337] text-[#172337] dark:text-[#F8FAFC] shadow-xs'
+                      : 'text-[#526075] dark:text-[#94A3B8] hover:text-[#172337] dark:hover:text-[#F8FAFC]'
+                  }`}
+                >
+                  Products &amp; Stock
+                </button>
               </div>
+
+              {catalogSubTab === 'categories' ? (
+                <AdminCategoriesPanel adminToken={adminToken} onStatusMessage={showToast} />
+              ) : (
+                <>
+                  <div className="bg-[#F4F7FC] dark:bg-[#131C2E] border border-[#E2E8F0] dark:border-[#25344D] rounded-lg px-4 py-3 text-xs text-[#526075] dark:text-[#94A3B8]">
+                    {wooRestConfigured
+                      ? 'WooCommerce REST API keys are active: price, stock, and featured edits sync directly to WooCommerce and clear server cache.'
+                      : 'WooCommerce Store API bridge mode: edits take effect immediately as storefront runtime overrides and refresh the client cache.'}
+                  </div>
 
               <div className="flex flex-col sm:flex-row gap-3 justify-between">
                 <div className="relative flex-1 max-w-md">
@@ -1287,6 +1318,8 @@ export function AdminPanelPage({ initialTab = 'overview' }: { initialTab?: Admin
                   </div>
                 )}
               </div>
+                </>
+              )}
             </div>
           )}
 
