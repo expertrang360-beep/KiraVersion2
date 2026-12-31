@@ -1227,25 +1227,6 @@ export function createApiRouter(): express.Router {
         currency,
       } = req.body;
 
-      // Reject checkout if any item in the customer's bag belongs to a switched-off category
-      const currentCart = await getCart(token).catch(() => null);
-      if (currentCart?.cart?.items?.length) {
-        const checked = await Promise.all(
-          currentCart.cart.items.map(async (item) => {
-            const prod = await getProductById(item.id, { includeHidden: true }).catch(() => null);
-            return prod && isProductInHiddenCategory(prod) ? item.name : null;
-          })
-        );
-        const blockedNames = Array.from(new Set(checked.filter((n): n is string => Boolean(n))));
-        if (blockedNames.length > 0) {
-          res.status(409).json({
-            error: `Some items in your bag are unavailable right now: ${blockedNames.join(', ')}. ${getCategoryVisibilityState().reasonNote}`,
-            code: 'CATEGORY_PAUSED',
-          });
-          return;
-        }
-      }
-
       const checkoutResult = await submitCheckoutOrder({
         cartToken: token,
         customerId: session?.customerId,
@@ -1280,6 +1261,14 @@ export function createApiRouter(): express.Router {
         ...(nombaCheckoutLink ? { nombaCheckoutLink } : {}),
       });
     } catch (err) {
+      if (err instanceof UpstreamApiError && err.code === 'TIMEOUT') {
+        res.status(504).json({
+          error:
+            'Checkout is taking longer than expected. Please check your email or order status before trying again to avoid a duplicate order.',
+          code: 'TIMEOUT',
+        });
+        return;
+      }
       sendError(res, err);
     }
   });

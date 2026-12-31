@@ -1108,6 +1108,7 @@ export function CheckoutPage({ verifyMode = false }: { verifyMode?: boolean }) {
         nombaCheckoutLink?: string;
       }>('/api/checkout', {
         method: 'POST',
+        timeoutMs: 55000,
         body: {
           billing: {
             first_name: firstName,

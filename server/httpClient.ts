@@ -242,10 +242,13 @@ function requestViaHttpsProxy(
 export async function fetchWithTimeout(
   url: string,
   init: RequestInit = {},
-  timeoutMs = 12000
+  timeoutMs = 12000,
+  options: { skipCircuitBreaker?: boolean } = {}
 ): Promise<SimpleHttpResponse> {
   const target = assertSafeExternalUrl(url);
-  checkCircuitBreaker(target);
+  if (!options.skipCircuitBreaker) {
+    checkCircuitBreaker(target);
+  }
   const headers = new Headers(init.headers);
   if (!headers.has('User-Agent')) {
     headers.set('User-Agent', 'WooCommerce-Storefront/1.0');
@@ -296,7 +299,9 @@ export async function fetchWithTimeout(
         return resp;
       }
     } catch (err) {
-      recordCircuitFailure(target, err);
+      if (!options.skipCircuitBreaker) {
+        recordCircuitFailure(target, err);
+      }
       throw err;
     }
   }
@@ -332,7 +337,9 @@ export async function fetchWithTimeout(
       (err as Error).name === 'AbortError'
         ? new UpstreamApiError('The storefront backend timed out. Please try again.', 504, 'TIMEOUT')
         : new UpstreamApiError('Unable to reach the storefront backend.', 502, 'NETWORK_ERROR');
-    recordCircuitFailure(target, mapped);
+    if (!options.skipCircuitBreaker) {
+      recordCircuitFailure(target, mapped);
+    }
     throw mapped;
   } finally {
     clearTimeout(timer);
@@ -347,6 +354,8 @@ export async function wooRestRequest<T>(
     method?: string;
     query?: Record<string, string | number | boolean | undefined>;
     body?: unknown;
+    timeoutMs?: number;
+    skipCircuitBreaker?: boolean;
   } = {}
 ): Promise<{ data: T; headers: Headers }> {
   const cfg = getServerConfig();
@@ -377,28 +386,40 @@ export async function wooRestRequest<T>(
 
   const useQueryFirst = preferWooQueryAuth && cfg.woo.storeUrl.startsWith('https://');
   const auth = Buffer.from(`${cfg.woo.consumerKey}:${cfg.woo.consumerSecret}`).toString('base64');
-  let response = await fetchWithTimeout(buildUrl(useQueryFirst), {
-    method: options.method || 'GET',
-    headers: {
-      ...(useQueryFirst ? {} : { Authorization: `Basic ${auth}` }),
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      'User-Agent': 'WooCommerce-Storefront/1.0',
-    },
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
-
-  // Fallback for LiteSpeed/FastCGI hosts that strip Authorization headers on HTTPS
-  if (!useQueryFirst && response.status === 401 && cfg.woo.storeUrl.startsWith('https://')) {
-    response = await fetchWithTimeout(buildUrl(true), {
+  const reqTimeoutMs = options.timeoutMs ?? 15000;
+  const reqOpts = { skipCircuitBreaker: options.skipCircuitBreaker };
+  let response = await fetchWithTimeout(
+    buildUrl(useQueryFirst),
+    {
       method: options.method || 'GET',
       headers: {
+        ...(useQueryFirst ? {} : { Authorization: `Basic ${auth}` }),
         'Content-Type': 'application/json',
         Accept: 'application/json',
         'User-Agent': 'WooCommerce-Storefront/1.0',
       },
       body: options.body ? JSON.stringify(options.body) : undefined,
-    });
+    },
+    reqTimeoutMs,
+    reqOpts
+  );
+
+  // Fallback for LiteSpeed/FastCGI hosts that strip Authorization headers on HTTPS
+  if (!useQueryFirst && response.status === 401 && cfg.woo.storeUrl.startsWith('https://')) {
+    response = await fetchWithTimeout(
+      buildUrl(true),
+      {
+        method: options.method || 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'User-Agent': 'WooCommerce-Storefront/1.0',
+        },
+        body: options.body ? JSON.stringify(options.body) : undefined,
+      },
+      reqTimeoutMs,
+      reqOpts
+    );
     if (response.ok) {
       preferWooQueryAuth = true;
     }
@@ -488,6 +509,7 @@ export async function wooStoreApiRequest<T>(
     query?: Record<string, string | number | boolean | undefined>;
     body?: unknown;
     timeoutMs?: number;
+    skipCircuitBreaker?: boolean;
   } = {}
 ): Promise<{ data: T; headers: Headers; cartToken: string | null; nonce: string | null }> {
   const cfg = getServerConfig();
@@ -527,7 +549,8 @@ export async function wooStoreApiRequest<T>(
       headers,
       body: options.body ? JSON.stringify(options.body) : undefined,
     },
-    options.timeoutMs ?? 6500
+    options.timeoutMs ?? 12000,
+    { skipCircuitBreaker: options.skipCircuitBreaker }
   );
 
   const nextCartToken = response.headers.get('Cart-Token') || options.cartToken || null;

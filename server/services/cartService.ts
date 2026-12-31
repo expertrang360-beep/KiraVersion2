@@ -488,7 +488,10 @@ export function buildShippingRatesResponse(cart: CartState, cartToken: string): 
   };
 }
 
-export async function getCart(cartToken?: string): Promise<{ cart: CartState; cartToken: string }> {
+export async function getCart(
+  cartToken?: string,
+  options?: { timeoutMs?: number; skipCircuitBreaker?: boolean; allowFallback?: boolean }
+): Promise<{ cart: CartState; cartToken: string }> {
   assertWooConfiguredInProd();
 
   if (!isWooStoreConfigured()) {
@@ -499,14 +502,15 @@ export async function getCart(cartToken?: string): Promise<{ cart: CartState; ca
   try {
     const { data, cartToken: nextToken } = await wooStoreApiRequest<StoreApiCartRaw>('cart', {
       cartToken,
-      timeoutMs: 6500,
+      timeoutMs: options?.timeoutMs ?? 6500,
+      skipCircuitBreaker: options?.skipCircuitBreaker,
     });
     return {
       cart: mapStoreApiCart(data),
       cartToken: nextToken || cartToken || '',
     };
   } catch (err) {
-    if (isUpstreamConnectivityError(err)) {
+    if (options?.allowFallback !== false && isUpstreamConnectivityError(err)) {
       const { cart, cartToken: token } = getOrCreateDevCart(cartToken);
       return { cart: recalculateDevCart(cart, token), cartToken: token };
     }
@@ -600,12 +604,19 @@ export async function addCartItem(
 async function mutateStoreApiCart(
   cartToken: string | undefined,
   endpoint: string,
-  body: unknown
+  body: unknown,
+  options?: { timeoutMs?: number; skipCircuitBreaker?: boolean }
 ): Promise<{ data: StoreApiCartRaw; cartToken: string | null }> {
+  const timeoutMs = options?.timeoutMs ?? 15000;
+  const skipCircuitBreaker = options?.skipCircuitBreaker ?? true;
   let token = cartToken;
   let nonce = getCachedStoreApiNonce(token);
   if (!token || !nonce) {
-    const initial = await wooStoreApiRequest<StoreApiCartRaw>('cart', { cartToken: token });
+    const initial = await wooStoreApiRequest<StoreApiCartRaw>('cart', {
+      cartToken: token,
+      timeoutMs,
+      skipCircuitBreaker,
+    });
     token = initial.cartToken || token;
     nonce = initial.nonce || undefined;
   }
@@ -616,17 +627,25 @@ async function mutateStoreApiCart(
       cartToken: token,
       nonce,
       body,
+      timeoutMs,
+      skipCircuitBreaker,
     });
     return { data: res.data, cartToken: res.cartToken || token || null };
   } catch (err) {
     if (err instanceof UpstreamApiError && (err.statusCode === 401 || err.statusCode === 403)) {
       invalidateCachedStoreApiNonce(token);
-      const fresh = await wooStoreApiRequest<StoreApiCartRaw>('cart', { cartToken: token });
+      const fresh = await wooStoreApiRequest<StoreApiCartRaw>('cart', {
+        cartToken: token,
+        timeoutMs,
+        skipCircuitBreaker,
+      });
       const res = await wooStoreApiRequest<StoreApiCartRaw>(endpoint, {
         method: 'POST',
         cartToken: fresh.cartToken || token,
         nonce: fresh.nonce || undefined,
         body,
+        timeoutMs,
+        skipCircuitBreaker,
       });
       return { data: res.data, cartToken: res.cartToken || fresh.cartToken || token || null };
     }

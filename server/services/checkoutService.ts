@@ -21,6 +21,7 @@ import {
 } from './currencyService';
 import { mapOrder, recordAdminOrder } from './orderService';
 import { getConfiguredPaymentMethod, inspectPaymentGateways } from './paymentService';
+import { getCategoryVisibilityState, isProductInHiddenCategory } from './categoryVisibilityService';
 import { getProductById } from './productService';
 
 export interface CheckoutInput {
@@ -188,7 +189,11 @@ export async function submitCheckoutOrder(
     }
   }
 
-  let { cart, cartToken } = await getCart(input.cartToken);
+  let { cart, cartToken } = await getCart(input.cartToken, {
+    timeoutMs: 15000,
+    skipCircuitBreaker: true,
+    allowFallback: false,
+  });
   if (!cart.items.length) {
     throw new UpstreamApiError('Your shopping bag is empty.', 400, 'EMPTY_CART');
   }
@@ -205,9 +210,30 @@ export async function submitCheckoutOrder(
   }
   const isBaseCurrency = targetCurrency.code === baseCurrencyCode;
 
-  // Server-side stock re-validation before creating the order
-  for (const item of cart.items) {
-    const product = await getProductById(item.id);
+  // Server-side paused-category & stock re-validation in parallel (single pass, no duplicate Woo calls)
+  const validatedProducts = await Promise.all(
+    cart.items.map(async (item) => ({
+      item,
+      product: await getProductById(item.id, { includeHidden: true }),
+    }))
+  );
+
+  const pausedNames = Array.from(
+    new Set(
+      validatedProducts
+        .filter(({ product }) => product && isProductInHiddenCategory(product))
+        .map(({ item }) => item.name)
+    )
+  );
+  if (pausedNames.length > 0) {
+    throw new UpstreamApiError(
+      `Some items in your bag are unavailable right now: ${pausedNames.join(', ')}. ${getCategoryVisibilityState().reasonNote}`,
+      409,
+      'CATEGORY_PAUSED'
+    );
+  }
+
+  for (const { item, product } of validatedProducts) {
     if (!product || product.stock_status === 'outofstock') {
       throw new UpstreamApiError(
         `"${item.name}" is currently unavailable or out of stock.`,
@@ -521,6 +547,8 @@ export async function submitCheckoutOrder(
       const { data: createdRaw } = await wooRestRequest<Parameters<typeof mapOrder>[0]>('orders', {
         method: 'POST',
         body: restPayload,
+        timeoutMs: 30000,
+        skipCircuitBreaker: true,
       });
 
       let finalRaw = createdRaw;
@@ -532,6 +560,8 @@ export async function submitCheckoutOrder(
           {
             method: 'PUT',
             body: { status: 'on-hold' },
+            timeoutMs: 15000,
+            skipCircuitBreaker: true,
           }
         );
         finalRaw = onHoldRaw;
@@ -567,6 +597,8 @@ export async function submitCheckoutOrder(
   const initialCart = await wooStoreApiRequest<StoreApiCartRaw>('cart', {
     cartToken,
     cookies: yayCookie,
+    timeoutMs: 15000,
+    skipCircuitBreaker: true,
   });
   const storePayload = {
     billing_address: normalizedBillingAddress,
@@ -575,6 +607,7 @@ export async function submitCheckoutOrder(
     payment_method: storePaymentMethod,
   };
 
+  // Order creation triggers DB writes, email dispatch, and Nomba redirect initialization synchronously on WooCommerce
   const checkoutResult = await wooStoreApiRequest<{
     order_id: number;
     order_number: string;
@@ -587,18 +620,26 @@ export async function submitCheckoutOrder(
     nonce: initialCart.nonce || undefined,
     cookies: yayCookie,
     body: storePayload,
+    timeoutMs: 45000,
+    skipCircuitBreaker: true,
   });
 
   if (isWooRestConfigured()) {
     try {
       const { data: rawOrder } = await wooRestRequest<Parameters<typeof mapOrder>[0]>(
-        `orders/${checkoutResult.data.order_id}`
+        `orders/${checkoutResult.data.order_id}`,
+        {
+          timeoutMs: 15000,
+          skipCircuitBreaker: true,
+        }
       );
 
       if (input.customerId && rawOrder.customer_id !== input.customerId) {
         await wooRestRequest(`orders/${rawOrder.id}`, {
           method: 'PUT',
           body: { customer_id: input.customerId },
+          timeoutMs: 10000,
+          skipCircuitBreaker: true,
         }).catch(() => null);
         rawOrder.customer_id = input.customerId;
       }
